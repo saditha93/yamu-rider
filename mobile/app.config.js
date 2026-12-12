@@ -19,5 +19,6 @@ module.exports = {
   scheme: application.id,
   android: { package: application.id },
   ios: { bundleIdentifier: application.id },
-  extra: { environment: variant },
+  owner: 'lotuspath',
+  extra: { environment: variant, eas: { projectId: '9c66c8b9-3b44-4c83-a864-298151fad93c' } },
 };
