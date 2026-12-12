@@ -1,0 +1,82 @@
+import { useCallback, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { fare, request, statusLabel, type Trip } from './client';
+import { Button, Shell, styles, useForegroundRefresh } from './Shell';
+
+type Route = { id: string; pickup: string; dropoff: string };
+type Quote = Route & { fareMinor: number; expiresAt: string };
+
+function Rider() {
+  const [trip, setTrip] = useState<Trip>();
+  const ride = useRef<Trip | undefined>(undefined);
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [quote, setQuote] = useState<Quote>();
+  const [loaded, setLoaded] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+
+  function apply(value: Trip) {
+    if (ride.current?.id === value.id && ride.current.version > value.version) return;
+    ride.current = value;
+    setTrip(value);
+  }
+
+  const refresh = useCallback(async (signal: AbortSignal) => {
+    if (pending.current) return;
+    const observed = ride.current;
+    try {
+      if (observed) {
+        if (!['completed', 'cancelled'].includes(observed.status)) {
+          const latest = await request<Trip>('trips/' + observed.id, undefined, signal);
+          if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
+        }
+      } else {
+        const [active, available] = await Promise.all([
+          request<{ trip: Trip | null }>('trips/active', undefined, signal),
+          request<Route[]>('routes', undefined, signal),
+        ]);
+        if (!signal.aborted && !ride.current && !pending.current) {
+          if (active.trip) apply(active.trip);
+          setRoutes(available);
+        }
+      }
+      if (!signal.aborted) { setLoaded(true); setStale(false); }
+    } catch { if (!signal.aborted) setStale(true); }
+  }, []);
+  useForegroundRefresh(refresh);
+
+  async function action(work: () => Promise<void>) {
+    if (pending.current) return;
+    setError(''); pending.current = true; setBusy(true);
+    try { await work(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update your ride.'); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <>
+    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Where to?'}</Text>
+    {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
+    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    {trip ? <View style={styles.card}>
+      <Text style={styles.muted}>Your trip</Text>
+      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
+      <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>
+      {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
+      {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
+      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); }} />}
+    </View> : quote ? <View style={styles.card}>
+      <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
+      <Text style={styles.body}>{fare(quote.fareMinor)} · Cash at drop-off</Text>
+      <Button label={busy ? 'Requesting…' : 'Request taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
+      <Button secondary label="Choose another route" disabled={busy} onPress={() => setQuote(undefined)} />
+    </View> : <>
+      <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route in Badulla or Ella.' : 'No routes are available right now.'}</Text>
+      {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
+        <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
+      </View>)}
+    </>}
+  </>;
+}
+
+export default function App() { return <Shell role="rider"><Rider /></Shell>; }

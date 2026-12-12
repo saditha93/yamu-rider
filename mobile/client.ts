@@ -1,0 +1,47 @@
+import 'react-native-url-polyfill/auto';
+import { createClient, type Session } from '@supabase/supabase-js';
+
+const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+export const auth = apiUrl && supabaseUrl && publishableKey
+  ? createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, detectSessionInUrl: false } })
+  : undefined;
+
+export async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
+  if (!auth || !apiUrl) throw new Error('This build needs its sign-in and API configuration.');
+  const { data } = await auth.auth.getSession();
+  const session: Session | null = data.session;
+  if (!session) throw new Error('Sign in to continue.');
+  const timeout = new AbortController();
+  const abort = () => timeout.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, 8000);
+  try {
+    const response = await fetch(new URL('/v1/' + path, apiUrl).href, {
+      method: body ? 'POST' : 'GET',
+      signal: timeout.signal,
+      headers: { Authorization: 'Bearer ' + session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Try this action again.');
+    return result;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+export type Trip = {
+  id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string;
+  status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
+};
+
+export const statusLabel: Record<Trip['status'], string> = {
+  requested: 'Waiting for a driver', assigned: 'Driver assigned', arrived: 'At pickup',
+  in_progress: 'On the way', completed: 'Ride completed', cancelled: 'Ride cancelled',
+};
+export const fare = (value: number) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' }).format(value / 100);

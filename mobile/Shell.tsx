@@ -1,0 +1,99 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { auth, request } from './client';
+
+const colors = { ink: '#172b27', teal: '#123a34', amber: '#ffc65a', paper: '#f8f5eb', muted: '#536761' };
+export const styles = StyleSheet.create({
+  canvas: { backgroundColor: colors.paper, flex: 1 },
+  header: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 40, height: 40, borderRadius: 9 },
+  brand: { color: 'white', fontSize: 21, fontWeight: '800', flex: 1 },
+  page: { padding: 20, gap: 15, paddingBottom: 56 },
+  card: { padding: 17, borderWidth: 1, borderColor: '#dae3d9', borderRadius: 19, backgroundColor: 'white', gap: 11 },
+  title: { fontSize: 36, lineHeight: 40, fontWeight: '800', color: colors.ink, letterSpacing: -1.4 },
+  heading: { fontSize: 21, fontWeight: '700', color: colors.ink },
+  body: { fontSize: 16, color: colors.ink },
+  muted: { fontSize: 15, color: colors.muted },
+  error: { fontSize: 15, color: '#752e27' },
+  input: { minHeight: 48, borderWidth: 1, borderColor: '#9bac9e', paddingHorizontal: 14, borderRadius: 11, fontSize: 16, color: colors.ink, backgroundColor: 'white' },
+  button: { minHeight: 48, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 11, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center' },
+  secondary: { backgroundColor: '#e6eee6' },
+  disabled: { opacity: .5 },
+  buttonText: { fontWeight: '700', color: colors.ink, fontSize: 15 },
+  pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontWeight: '800' },
+});
+
+export function Button({ label, onPress, disabled, secondary }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled}
+    style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]} onPress={onPress}>
+    <Text style={styles.buttonText}>{label}</Text>
+  </Pressable>;
+}
+
+export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
+  const [signedIn, setSignedIn] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function signIn() {
+    if (!auth || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw new Error('Check your email and password.');
+      const account = await request<{ role: string }>('me');
+      if (account.role !== role) throw new Error('This account is for another Yamu app.');
+      setSignedIn(true);
+    } catch (failure) {
+      await auth.auth.signOut({ scope: 'local' });
+      setError(failure instanceof Error ? failure.message : 'Sign-in failed.');
+    } finally { setPassword(''); setBusy(false); }
+  }
+  return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>yamu.taxi{role === 'driver' ? ' Driver' : ''}</Text></View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+      {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : signedIn ? <>
+        {children}
+        <Button secondary label="Sign out" onPress={() => { setSignedIn(false); void auth?.auth.signOut({ scope: 'local' }); }} />
+      </> : <>
+        <Text style={styles.muted}>Badulla · Ella</Text>
+        <Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Book your taxi' : 'Your next ride'}</Text>
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>Sign in</Text>
+          <Text style={styles.body}>Email</Text>
+          <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
+          <Text style={styles.body}>Password</Text>
+          <TextInput accessibilityLabel="Password" autoComplete="current-password" secureTextEntry style={styles.input} value={password} onChangeText={setPassword} />
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          <Button label={busy ? 'Signing in…' : 'Continue'} disabled={!email.trim() || !password || busy} onPress={() => void signIn()} />
+        </View>
+      </>}
+    </ScrollView>
+  </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
+}
+
+export function useForegroundRefresh(load: (signal: AbortSignal) => Promise<void>) {
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let running = false;
+    async function poll() {
+      if (running || controller.signal.aborted) return;
+      clearTimeout(timer);
+      running = true;
+      try { if (AppState.currentState === 'active' || AppState.currentState === null) await load(controller.signal); }
+      finally {
+        running = false;
+        if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
+      }
+    }
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void poll();
+    });
+    void poll();
+    return () => { controller.abort(); clearTimeout(timer); subscription.remove(); };
+  }, [load]);
+}
