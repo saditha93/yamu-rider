@@ -1,10 +1,29 @@
 import { useCallback, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = { id: string; pickup: string; dropoff: string };
 type Quote = Route & { fareMinor: number; expiresAt: string };
+
+function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
+  const [error, setError] = useState('');
+  const captured = Date.parse(point.capturedAt);
+  function openMap() {
+    if (Date.now() - captured >= 30000) {
+      setError('Waiting for a fresh position.');
+      return;
+    }
+    const query = encodeURIComponent(point.latitude + ',' + point.longitude);
+    void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + query)
+      .catch(() => setError('Could not open Google Maps.'));
+  }
+  return <>
+    <Text style={styles.muted}>Driver position at {new Date(captured).toLocaleTimeString()}</Text>
+    <Button secondary label="View driver in Google Maps" onPress={openMap} />
+    {!!error && <Text style={styles.error}>{error}</Text>}
+  </>;
+}
 
 function Rider() {
   const [trip, setTrip] = useState<Trip>();
@@ -63,6 +82,7 @@ function Rider() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
+      {!stale && trip.driverLocation && <DriverPosition key={trip.driverLocation.capturedAt} point={trip.driverLocation} />}
       {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
       {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); }} />}
