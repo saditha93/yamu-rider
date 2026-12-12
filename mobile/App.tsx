@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
-import { Button, Shell, styles, useForegroundRefresh } from './Shell';
+import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = { id: string; pickup: string; dropoff: string };
 type Quote = Route & { fareMinor: number; expiresAt: string };
@@ -61,7 +61,8 @@ function Rider() {
     {trip ? <View style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
-      <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>
+      {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
+        <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
       {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); }} />}
@@ -75,6 +76,7 @@ function Rider() {
       {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
         <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
       </View>)}
+      <ReceiptHistory />
     </>}
   </>;
 }

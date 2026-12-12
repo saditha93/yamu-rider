@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { auth, request } from './client';
+import { auth, fare, request, type Trip } from './client';
 
 const colors = { ink: '#172b27', teal: '#123a34', amber: '#ffc65a', paper: '#f8f5eb', muted: '#536761' };
 export const styles = StyleSheet.create({
@@ -33,6 +33,56 @@ export function Button({ label, onPress, disabled, secondary }: { label: string;
     style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]} onPress={onPress}>
     <Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
+}
+
+const receiptTime = new Intl.DateTimeFormat('en-LK', {
+  timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short',
+});
+
+export function CashReceipt({ trip }: { trip: Trip }) {
+  if (!trip.cashRecordedAt) return <Text style={styles.error}>No cash receipt recorded.</Text>;
+  return <View style={receiptStyles.panel}>
+    <Text style={styles.heading}>Cash received · {fare(trip.fareMinor)}</Text>
+    <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
+    <Text selectable style={styles.muted}>Receipt #{trip.id.slice(0, 12).toUpperCase()}</Text>
+  </View>;
+}
+
+const receiptStyles = StyleSheet.create({
+  panel: { padding: 14, gap: 6, borderRadius: 12, backgroundColor: '#e7f4ed' },
+});
+
+export function ReceiptHistory() {
+  const [showReceipts, setShowReceipts] = useState(false);
+  return <>
+    <Button secondary label={showReceipts ? 'Hide receipts' : 'Recent cash receipts'}
+      onPress={() => setShowReceipts(value => !value)} />
+    {showReceipts && <RecentReceipts />}
+  </>;
+}
+
+function RecentReceipts() {
+  const [receipts, setReceipts] = useState<Trip[]>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<Trip[]>('receipts', undefined, controller.signal)
+      .then(items => { if (!controller.signal.aborted) setReceipts(items); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (failed) return <Button secondary label="Retry loading receipts" onPress={() => {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }} />;
+  if (!receipts) return <Text style={styles.muted}>Loading receipts…</Text>;
+  if (!receipts.length) return <Text style={styles.muted}>No cash receipts yet.</Text>;
+  return <>{receipts.map(item => <View key={item.id} style={styles.card}>
+    <Text style={styles.body}>{item.pickup} → {item.dropoff}</Text>
+    <CashReceipt trip={item} />
+  </View>)}</>;
 }
 
 export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {

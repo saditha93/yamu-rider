@@ -46,7 +46,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 }
 
 export type Trip = {
-  id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string;
+  id: string; pickup: string; dropoff: string; fareMinor: number; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };
 
