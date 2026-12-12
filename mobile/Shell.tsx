@@ -55,7 +55,11 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setError('');
     try {
       const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw new Error('Check your email and password.');
+      if (error) {
+        throw new Error(error.code === 'invalid_credentials'
+          ? 'Check your email and password.'
+          : 'Could not sign in. Check your connection and try again.');
+      }
       const account = await request<{ role: string }>('me');
       if (account.role !== role) throw new Error('This account is for another Yamu app.');
       setSignedIn(true);
@@ -71,7 +75,6 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         {children}
         <Button secondary label="Sign out" onPress={() => { setSignedIn(false); void auth?.auth.signOut({ scope: 'local' }); }} />
       </> : <>
-        <Text style={styles.muted}>Badulla · Ella</Text>
         <Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Book your taxi' : 'Your next ride'}</Text>
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>Sign in</Text>

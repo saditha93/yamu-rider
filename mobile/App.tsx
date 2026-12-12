@@ -71,7 +71,7 @@ function Rider() {
       <Button label={busy ? 'Requesting…' : 'Request taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
       <Button secondary label="Choose another route" disabled={busy} onPress={() => setQuote(undefined)} />
     </View> : <>
-      <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route in Badulla or Ella.' : 'No routes are available right now.'}</Text>
+      <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route to see the fare.' : 'No routes are available right now.'}</Text>
       {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
         <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
       </View>)}

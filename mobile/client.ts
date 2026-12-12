@@ -20,12 +20,22 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   signal?.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, 8000);
   try {
-    const response = await fetch(new URL('/v1/' + path, apiUrl).href, {
+    const url = new URL('/v1/' + path, apiUrl);
+    const headers: Record<string, string> = { Authorization: 'Bearer ' + session.access_token };
+    if (url.origin === 'https://api-staging.yamu.taxi') {
+      // Vercel validates the staging account before forwarding the request to Yamu.
+      headers['x-vercel-trusted-oidc-idp-token'] = session.access_token;
+    }
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(url.href, {
       method: body ? 'POST' : 'GET',
       signal: timeout.signal,
-      headers: { Authorization: 'Bearer ' + session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error('Could not reach the ride service. Please try again.');
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Try this action again.');
     return result;
