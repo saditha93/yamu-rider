@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { auth, request } from './client';
 
 const colors = { ink: '#172b27', teal: '#123a34', amber: '#ffc65a', paper: '#f8f5eb', muted: '#536761' };
@@ -17,6 +18,9 @@ export const styles = StyleSheet.create({
   muted: { fontSize: 15, color: colors.muted },
   error: { fontSize: 15, color: '#752e27' },
   input: { minHeight: 48, borderWidth: 1, borderColor: '#9bac9e', paddingHorizontal: 14, borderRadius: 11, fontSize: 16, color: colors.ink, backgroundColor: 'white' },
+  passwordRow: { position: 'relative' },
+  passwordInput: { paddingRight: 54 },
+  eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 48, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 11, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center' },
   secondary: { backgroundColor: '#e6eee6' },
   disabled: { opacity: .5 },
@@ -35,10 +39,18 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') setShowPassword(false);
+    });
+    return () => subscription.remove();
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function signIn() {
     if (!auth || busy) return;
+    setShowPassword(false);
     setBusy(true);
     setError('');
     try {
@@ -66,7 +78,21 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           <Text style={styles.body}>Email</Text>
           <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
           <Text style={styles.body}>Password</Text>
-          <TextInput accessibilityLabel="Password" autoComplete="current-password" secureTextEntry style={styles.input} value={password} onChangeText={setPassword} />
+          <View style={styles.passwordRow}>
+            <TextInput accessibilityLabel="Password" autoComplete="current-password"
+              autoCapitalize="none" autoCorrect={false} secureTextEntry={!showPassword}
+              style={[styles.input, styles.passwordInput]} value={password} onChangeText={setPassword} />
+            <Pressable accessibilityRole="button" disabled={busy} style={styles.eye}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              onPress={() => setShowPassword(visible => !visible)}>
+              <Svg width={23} height={23} viewBox="0 0 24 24" fill="none"
+                stroke={colors.teal} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z" />
+                <Circle cx={12} cy={12} r={3} />
+                {showPassword && <Path d="M3 3L21 21" />}
+              </Svg>
+            </Pressable>
+          </View>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           <Button label={busy ? 'Signing in…' : 'Continue'} disabled={!email.trim() || !password || busy} onPress={() => void signIn()} />
         </View>
