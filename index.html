@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123a34">
+  <title>yamu.taxi Rider · Taxi prototype</title>
+  <link rel="icon" href="assets/yamu-logo.png?v=2" type="image/png">
+  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="mobile.css?v=6">
+  <link rel="stylesheet" href="auth.css?v=6">
+  <script src="demo.js?v=8" defer></script>
+  <script src="auth.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
+</head>
+<body>
+  <header class="prototype-bar">
+    <div class="brand" id="brand" aria-label="yamu.taxi Rider"></div>
+    <span class="proto-tag"><i></i> Rider prototype</span>
+  </header>
+  <main class="studio">
+    <section class="stage" aria-label="yamu.taxi Rider app preview">
+      <div class="stage-copy">
+        <div class="kicker">01 / yamu.taxi</div>
+        <h1>Good rides.<br><em>Close to home.</em></h1>
+        <p>A local taxi for station pickups, town errands and the roads between.</p>
+        <span class="stage-location">Uva Province · Sri Lanka</span>
+      </div>
+      <div class="phone">
+        <div class="statusbar" aria-hidden="true"><span>9:41</span><span>▮▮▮ ▰</span></div>
+        <div id="phone-app"></div>
+      </div>
+    </section>
+    <aside class="studio-aside" aria-label="Prototype guide">
+      <section class="step-card">
+        <div class="kicker">Test drive / Rider</div>
+        <h2>Book a taxi in Uva</h2>
+        <p>Try a sample ride from Badulla Railway Station to Ella Railway Station.</p>
+        <ol class="steps">
+          <li><b>1</b> Sign in with Amaya’s sample account and verification code.</li>
+          <li><b>2</b> Pick a destination, check the fare, and request a taxi.</li>
+          <li><b>3</b> Follow the driver, share your pickup PIN, and review your receipt.</li>
+        </ol>
+      </section>
+      <section class="step-card">
+        <div class="kicker">Demo session</div>
+        <h2 id="guide-state">Ready to book</h2>
+        <p id="guide-copy">The illustrated map, locations, fares and people are sample data.</p>
+        <button type="button" class="text-button" data-act="reset" hidden>Reset demo</button>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
