@@ -2,6 +2,21 @@
 
 Use Node 24 and run `npm ci`, then `npm run typecheck`. Copy `.env.example` for local development. A physical device needs the API's local network address instead of 127.0.0.1. Run `npm start`.
 
-For an internal Android APK, build the `staging` branch with the EAS `staging` profile. Link the Expo project and add the staging Supabase URL and publishable key to the Preview environment first. Keep a different Supabase project in the Production environment. Build the live app from `main` with the `production` profile. The app identities and API URLs are fixed by variant.
+## GitHub Android staging builds
 
-The first native flow uses pre-provisioned test accounts, the shared booking API and foreground refresh. Sign-in sessions stay in memory for this first slice. Realtime subscriptions, device GPS and push delivery are pending.
+Use a lightweight tag on the current remote staging commit. Run the following from this repository after pushing staging. Check the included Actions allowance before triggering a build.
+
+```sh
+git fetch origin staging
+tag="apk-staging-$(date -u +%Y%m%d-%H%M%S)"
+git tag "$tag" origin/staging
+git push origin "refs/tags/$tag"
+```
+
+Open the Android staging APK run in Actions. Download and extract the artifact within one day. Verify the checksum with `shasum -a 256 -c *.sha256` and install the APK. Each new run increments versionCode. A rerun of the same run keeps its version. Ordinary pushes and pull requests do not build an APK.
+
+The workflow generates Android sources with the installed Expo CLI and builds with Gradle on Linux. It does not contact EAS Build or use an Expo token. The public values must match the staging profile in mobile/eas.json. The job checks the staging commit, Android package, signer, version and API. Keep the existing signing certificate to support in-place updates. Restrict repository write access to trusted maintainers.
+
+YAMU_STAGING_SIGNING is an encrypted repository secret. Its value is base64 of a JSON object containing keystore (base64 JKS), keystorePassword, keyAlias and keyPassword. Do not commit these values or reuse this key for production. The signing step uses a temporary directory and the only uploaded files are the APK and its SHA-256.
+
+Google Play internal testing is a separate release step after developer account setup. Decide on the Play package and upload key before the first bundle. The current workflow only produces staging APKs and never uploads to a store.

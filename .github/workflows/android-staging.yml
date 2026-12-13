@@ -1,0 +1,71 @@
+name: Android staging APK
+on:
+  push:
+    tags: ['apk-staging-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-staging
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.repository == 'saditha93/yamu-rider'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+      EXPO_NO_DOTENV: '1'
+      APP_VARIANT: staging
+      EXPO_PUBLIC_API_URL: https://api-staging.yamu.taxi
+      EXPO_PUBLIC_SUPABASE_URL: https://onbmbkmoukooltyaiarv.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mN2lilv2aZ1t3kixD5tCDQ_cUpUI1Lz
+      APK_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: staging
+          persist-credentials: false
+      - name: Require tag at staging HEAD
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install and validate locked dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+      - name: Generate local Android project
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          ./node_modules/.bin/expo prebuild --platform android --no-install
+          node ci/prepare.cjs
+      - name: Assemble unsigned release
+        run: |
+          cd android
+          ./gradlew --no-daemon --max-workers=2 :app:assembleRelease
+      - name: Sign staging APK and verify identity
+        env:
+          YAMU_STAGING_SIGNING: ${{ secrets.YAMU_STAGING_SIGNING }}
+        run: python3 ci/sign.py
+      - name: Save APK and SHA-256 for one day
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: yamu-rider-staging-${{ github.run_number }}
+          path: mobile/dist/staging/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

@@ -6,3 +6,7 @@ dist/
 android/
 ios/
 leaflet.generated.json
+
+*.jks
+*.keystore
+credentials.json
