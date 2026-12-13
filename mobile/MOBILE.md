@@ -13,7 +13,7 @@ git tag "$tag" origin/staging
 git push origin "refs/tags/$tag"
 ```
 
-Open the Android staging APK run in Actions. Download and extract the artifact within one day. Verify the checksum with `shasum -a 256 -c *.sha256` and install the APK. Each new run increments versionCode. A rerun of the same run keeps its version. Ordinary pushes and pull requests do not build an APK.
+Open the Android staging APK run in Actions. Download and extract the artifact within one day. Verify the checksum with `shasum -a 256 -c *.sha256` and install the APK. Each new run increments versionCode. A rerun of the same run keeps its version. Staging changes to the workflow or mobile/ci also trigger a validation build. Other pushes and pull requests do not build an APK.
 
 The workflow generates Android sources with the installed Expo CLI and builds with Gradle on Linux. It does not contact EAS Build or use an Expo token. The public values must match the staging profile in mobile/eas.json. The job checks the staging commit, Android package, signer, version and API. Keep the existing signing certificate to support in-place updates. Restrict repository write access to trusted maintainers.
 
