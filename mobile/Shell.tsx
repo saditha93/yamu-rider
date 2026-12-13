@@ -1,3 +1,4 @@
+import { useSession } from './useSession';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -86,7 +87,7 @@ function RecentReceipts() {
 }
 
 export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
-  const [signedIn, setSignedIn] = useState(false);
+  const { access, error, busy, signIn, signOut, restore } = useSession(role);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,34 +97,34 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     });
     return () => subscription.remove();
   }, []);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function signIn() {
-    if (!auth || busy) return;
+  useEffect(() => {
+    if (access !== 'login') {
+      setEmail('');
+      setPassword('');
+      setShowPassword(false);
+    }
+  }, [access]);
+  async function submit() {
     setShowPassword(false);
-    setBusy(true);
-    setError('');
-    try {
-      const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) {
-        throw new Error(error.code === 'invalid_credentials'
-          ? 'Check your email and password.'
-          : 'Could not sign in. Check your connection and try again.');
-      }
-      const account = await request<{ role: string }>('me');
-      if (account.role !== role) throw new Error('This account is for another Yamu app.');
-      setSignedIn(true);
-    } catch (failure) {
-      await auth.auth.signOut({ scope: 'local' });
-      setError(failure instanceof Error ? failure.message : 'Sign-in failed.');
-    } finally { setPassword(''); setBusy(false); }
+    await signIn(email, password);
+    setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>yamu.taxi{role === 'driver' ? ' Driver' : ''}</Text></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-      {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : signedIn ? <>
+      {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
+        <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
+      : access === 'clearFailed' ? <View style={styles.card}>
+        <Text accessibilityRole="alert" style={styles.error}>Could not confirm sign-out. Try again before sharing this device.</Text>
+        <Button label="Retry sign-out" onPress={() => void signOut()} />
+      </View> : access === 'retry' ? <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.heading}>Reconnecting…</Text>
+        <Text style={styles.body}>We’ll check your session again automatically. Check your connection or retry now.</Text>
+        <Button label="Retry now" onPress={() => void restore()} />
+        <Button secondary label="Sign out" onPress={() => void signOut()} />
+      </View> : access === 'ready' ? <>
         {children}
-        <Button secondary label="Sign out" onPress={() => { setSignedIn(false); void auth?.auth.signOut({ scope: 'local' }); }} />
+        <Button secondary label="Sign out" onPress={() => void signOut()} />
       </> : <>
         <Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Book your taxi' : 'Your next ride'}</Text>
         <View style={styles.card}>
@@ -147,7 +148,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             </Pressable>
           </View>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Button label={busy ? 'Signing in…' : 'Continue'} disabled={!email.trim() || !password || busy} onPress={() => void signIn()} />
+          <Button label={busy ? 'Signing in…' : 'Continue'} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
         </View>
       </>}
     </ScrollView>

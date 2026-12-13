@@ -28,3 +28,9 @@ Use a staging Driver with foreground sharing enabled after assignment. Confirm R
 ## Public staging downloads
 
 Share https://downloads.yamu.taxi/rider or https://downloads.yamu.taxi/rider.apk with testers. Downloads are public. Sign in inside the app with an enabled staging account. Never include passwords or private keys in an app or release. After signing and artifact verification, a separate job uses a short-lived GitHub Actions identity to upload the APK. Check the publish job before announcing a version. Retry a failed publish job without rebuilding. The site retains the current and previous APK per role.
+
+## Session recovery
+
+The first login after upgrading from an in-memory build requires the staging account password. Supabase stores the session in SecureStore inside the app sandbox. Sign out on shared devices. Local sign-out removes the device session even when remote revocation cannot complete offline. A restart requires a network check of the current role before displaying a ride. Foreground refresh resumes automatically. The ride is read from the server and the app does not persist the PIN, booking commands or GPS sharing preference.
+
+Use Node 24 and run `node --test session.test.mjs`. On Android, sign in, force-stop and reopen during an assigned ride. Verify the existing trip returns without a second request. Repeat offline and restore connectivity. Verify device sign-out survives another restart and a wrong-role account cannot enter. Test Driver location separately because sharing requires a new opt-in after process death. Repeat on iOS before releasing there.

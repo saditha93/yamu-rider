@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+import { sessionStorage } from './sessionStorage.ts';
+import { AccessDenied, recoveryAction, verifyAccess } from './sessionRecovery.ts';
+
+function mockVault() {
+  const values = new Map();
+  return {
+    values,
+    async getItemAsync(key) { return values.get(key) ?? null; },
+    async setItemAsync(key, value) {
+      assert.match(key, /^[\w.-]+$/);
+      assert.ok(Buffer.byteLength(value) < 2048);
+      values.set(key, value);
+    },
+    async deleteItemAsync(key) { values.delete(key); },
+  };
+}
+
+test('large Unicode sessions survive a new adapter and clear on logout', async () => {
+  const vault = mockVault();
+  const value = '🚕සිංහලதமிழ்'.repeat(550);
+  await sessionStorage(vault).setItem('login', value);
+  assert.equal(await sessionStorage(vault).getItem('login'), value);
+  await sessionStorage(vault).removeItem('login');
+  assert.equal(vault.values.size, 0);
+});
+
+test('failed rotation preserves the last complete version and missing parts fail closed', async () => {
+  const vault = mockVault();
+  const storage = sessionStorage(vault);
+  await storage.setItem('login', 'before');
+  const interrupted = sessionStorage({ ...vault, async setItemAsync(key, value) {
+    if (key.endsWith('.1')) throw Error('write interrupted');
+    await vault.setItemAsync(key, value);
+  }});
+  await assert.rejects(interrupted.setItem('login','x'.repeat(1000)));
+  assert.equal(await storage.getItem('login'), 'before');
+  await storage.setItem('login', 'after');
+  vault.values.delete('login.b.0');
+  assert.equal(await storage.getItem('login'), null);
+  assert.equal(vault.values.size, 0);
+});
+
+test('wrong role clears access and transient failures permit retry', async () => {
+  for(const role of ['driver','rider']) {
+    await verifyAccess(role, async () => ({role}));
+    await assert.rejects(verifyAccess(role, async () => ({role: 'dispatcher'})), AccessDenied);
+  }
+  assert.equal(recoveryAction(new AccessDenied()),'clear');
+  assert.equal(recoveryAction(new Error('offline')),'retry');
+});
+
+const key = 'sb-test-auth-token';
+const fakeSession = () => ({access_token:'test-access',refresh_token:'test-refresh',token_type:'bearer',
+  expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'test-id',role:'authenticated'}});
+function client(vault, fetch) {
+  return createClient('https://test.invalid','public-test-key',{global:{fetch},auth:{
+    storageKey:key,storage:sessionStorage(vault),persistSession:true,
+    autoRefreshToken:false,detectSessionInUrl:false,
+  }}).auth;
+}
+test('Supabase cold start restores a login without the password, offline sign-out survives restart', async () => {
+  const vault = mockVault();
+  const offline = async () => Response.json({message:'offline'},{status:503});
+  const login = client(vault, async () => Response.json(fakeSession()));
+  const {error}=await login.signInWithPassword({email:'test@example.invalid',password:'never-save-this'});
+  assert.equal(error,null);
+  assert.ok(![...vault.values.values()].join('').includes('never-save-this'));
+  const restored=client(vault,offline);
+  assert.equal((await restored.getSession()).data.session.user.id,'test-id');
+  await restored.signOut({scope:'local'});
+  assert.equal((await client(vault,offline).getSession()).data.session,null);
+  assert.equal(vault.values.size,0);
+});
+test('expired sessions rotate on recovery and invalid refresh returns to login',async()=>{
+  for(const valid of [true,false]) {
+    const vault=mockVault();
+    await sessionStorage(vault).setItem(key,JSON.stringify({...fakeSession(),expires_at:1}));
+    const app=client(vault,async url=>{
+      assert.match(String(url),/grant_type=refresh_token/);
+      return valid ? Response.json({...fakeSession(),refresh_token:'rotated'})
+        : Response.json({message:'invalid refresh token',code:'refresh_token_not_found'},{status:400});
+    });
+    const result=await app.getSession();
+    assert.equal(result.data.session?.refresh_token,valid?'rotated':undefined);
+    const stored=await sessionStorage(vault).getItem(key);
+    assert.equal(stored===null,!valid);
+    if(valid) assert.equal(JSON.parse(stored).refresh_token,'rotated');
+  }
+});
+
+test('parallel refresh and logout cannot restore a deleted login',async()=>{
+  const vault=mockVault();
+  const store=sessionStorage(vault);
+  const [, snapshot]=await Promise.all([store.setItem(key,'A'),store.getItem(key),store.setItem(key,'B'),store.removeItem(key)]);
+  assert.equal(snapshot,'A');
+  assert.equal(await store.getItem(key),null);
+  assert.equal(vault.values.size,0);
+});
+
+test('temporary refresh failure keeps the saved session for later recovery', async()=>{
+  const vault=mockVault();
+  await sessionStorage(vault).setItem(key, JSON.stringify({...fakeSession(),expires_at:1}));
+  const offline=client(vault,async()=>Response.json({message:'unavailable'},{status:503}));
+  const result=await offline.getSession();
+  assert.ok(result.error);
+  assert.ok(await sessionStorage(vault).getItem(key));
+  const online=client(vault,async()=>Response.json(fakeSession()));
+  assert.equal((await online.getSession()).data.session.user.id,'test-id');
+});

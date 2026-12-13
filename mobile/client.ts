@@ -1,13 +1,20 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, type Session } from '@supabase/supabase-js';
 
+import * as SecureStore from 'expo-secure-store';
+import { sessionStorage } from './sessionStorage';
+import { AccessDenied } from './sessionRecovery';
+
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const auth = apiUrl && supabaseUrl && publishableKey
-  ? createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, detectSessionInUrl: false } })
+  ? createClient(supabaseUrl, publishableKey, { auth: { storage: sessionStorage(SecureStore),
+      persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
   : undefined;
+
+export const accessEvents = new Set<(reason: AccessDenied) => void>();
 
 export async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   if (!auth || !apiUrl) throw new Error('This build needs its sign-in and API configuration.');
@@ -33,6 +40,14 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if ((response.status === 401 || response.status === 403) && !signal?.aborted) {
+      const current = await auth.auth.getSession();
+      if (current.data.session?.access_token === session.access_token && !signal?.aborted) {
+        const denied = new AccessDenied('Your access has changed. Please sign in again.');
+        if (path !== 'me') accessEvents.forEach(listener => listener(denied));
+        throw denied;
+      }
+    }
     if (!response.headers.get('content-type')?.includes('application/json')) {
       throw new Error('Could not reach the ride service. Please try again.');
     }
