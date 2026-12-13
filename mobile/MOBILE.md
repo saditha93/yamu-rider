@@ -20,3 +20,7 @@ The workflow generates Android sources with the installed Expo CLI and builds wi
 YAMU_STAGING_SIGNING is an encrypted repository secret. Its value is base64 of a JSON object containing keystore (base64 JKS), keystorePassword, keyAlias and keyPassword. Do not commit these values or reuse this key for production. The signing step uses a temporary directory and the only uploaded files are the APK and its SHA-256.
 
 Google Play internal testing is a separate release step after developer account setup. Decide on the Play package and upload key before the first bundle. The current workflow only produces staging APKs and never uploads to a store.
+
+## Driver position acceptance test
+
+Use a staging Driver with foreground sharing enabled after assignment. Confirm Rider displays one yellow car and a capture time. Move the test location, then verify the same marker updates on a foreground refresh. Drag the map and verify the camera stays put until **Follow driver** is tapped. Confirm Google Maps can open the current position. Stop sharing and verify the marker and link disappear after 30 seconds from capture. Repeat with Rider backgrounded, GPS disabled and map tiles unavailable. After cancellation or completion, confirm there is no driver marker. The map shows the most recent fix, without interpolation or road ETA.

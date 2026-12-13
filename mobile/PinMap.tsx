@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import WebView from 'react-native-webview';
 import * as Location from 'expo-location';
@@ -34,6 +34,19 @@ function documentFor(center: Point) {
       if(focus===key)map.setView(here,15);
     }
   };
+  let driver;
+  window.showDriver=(lat,lon,follow)=>{
+    const here=[lat,lon];
+    if(!driver){
+      const icon=L.divIcon({className:'',iconSize:[40,40],html:'<div class="dot" style="background:#ffbc36;color:#123a34;line-height:34px"><svg width="24" height="24" viewBox="0 0 24 24" style="vertical-align:middle" fill="currentColor"><path d="M5 5h14l3 8v6h-3v-2H5v2H2v-6zm2 2-2 5h14l-2-5z" fill-rule="evenodd"/><circle cx="6" cy="14.5" r="1.2" fill="white"/><circle cx="18" cy="14.5" r="1.2" fill="white"/></svg></div>'});
+      driver=L.marker(here,{icon,interactive:false,title:'Driver'}).addTo(map);
+      map.setView(here,16);
+    } else {
+      driver.setLatLng(here);
+      if(follow)map.panTo(here,{animate:false});
+    }
+  };
+  map.on('dragstart',()=>{if(driver)send({dragged:true})});
   map.on('click',e=>send({latitude:e.latlng.lat,longitude:e.latlng.wrap().lng}));
   </script></body></html>`;
 }
@@ -86,10 +99,7 @@ export function PinMap({ area, disabled, quote }: {
               place({latitude:+p.latitude.toFixed(5),longitude:+p.longitude.toFixed(5)});
           } catch { setError('Please select the pin again.'); }
         }} />
-      <Pressable accessibilityRole="link" style={{position:'absolute',bottom:0,right:0,backgroundColor:'white',padding:4}}
-        onPress={()=>void Linking.openURL('https://www.openstreetmap.org/copyright').catch(()=>setError('Could not open attribution.'))}>
-        <Text style={{fontSize:12,color:'#123a34'}}>© OpenStreetMap contributors</Text>
-      </Pressable>
+      <Attribution onError={()=>setError('Could not open attribution.')} />
     </View>
     {failed && <Text style={styles.error}>Map unavailable. Check your connection or choose a preset route.</Text>}
     {(['pickup','dropoff'] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===active}}
@@ -101,4 +111,43 @@ export function PinMap({ area, disabled, quote }: {
     <Button label="Get map fare" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
       onPress={()=>quote(pins.pickup!,pins.dropoff!)} />
   </View>;
+}
+
+function Attribution({onError}: {onError: () => void}) {
+  return <Pressable accessibilityRole="link" style={{position:'absolute',bottom:0,right:0,backgroundColor:'white',padding:4}}
+        onPress={()=>void Linking.openURL('https://www.openstreetmap.org/copyright').catch(()=>onError())}>
+        <Text style={{fontSize:12,color:'#123a34'}}>© OpenStreetMap contributors</Text>
+      </Pressable>;
+}
+
+export function DriverMap({ point }: { point: Point }) {
+  const ref = useRef<WebView>(null);
+  const [following, setFollowing] = useState(true);
+  const [failed, setFailed] = useState(false);
+  // Keep one map for this trip. The next GPS fix moves the marker without reloading tiles.
+  const [source] = useState(() => ({ html: documentFor(point), baseUrl: 'https://yamu.taxi/' }));
+  const { latitude, longitude } = point;
+  function update() {
+    ref.current?.injectJavaScript('window.showDriver?.(' + [Number(latitude),Number(longitude),following].join(',') + ');true;');
+  }
+  useEffect(update, [latitude, longitude, following]);
+  return <>
+    <View style={{height:218, borderRadius:16, overflow:'hidden'}}>
+      <WebView ref={ref} source={source} accessibilityLabel="Driver location map"
+        originWhitelist={['https://yamu.taxi']} javaScriptCanOpenWindowsAutomatically={false}
+        onShouldStartLoadWithRequest={e=>e.url==='https://yamu.taxi/' || e.url==='about:blank'}
+        applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi)" cacheEnabled
+        allowFileAccess={false} mixedContentMode="never" onError={()=>setFailed(true)}
+        onLoadEnd={update} onMessage={event=>{
+          try {
+            const data = JSON.parse(event.nativeEvent.data);
+            if (data.dragged) setFollowing(false);
+            if (data.loaded || data.error) setFailed(!!data.error);
+          } catch { setFailed(true); }
+        }} />
+      <Attribution onError={()=>setFailed(true)} />
+    </View>
+    {failed && <Text style={styles.error}>Map unavailable. Try Google Maps below.</Text>}
+    {!following && <Button secondary label="Follow driver" onPress={()=>setFollowing(true)} />}
+  </>;
 }

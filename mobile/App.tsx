@@ -1,6 +1,6 @@
-import { PinMap, type Area } from './PinMap';
-import { useCallback, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { DriverMap, PinMap, type Area } from './PinMap';
+import { useEffect, useCallback, useRef, useState } from 'react';
+import { AppState, Linking, Text, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
@@ -10,6 +10,19 @@ type Quote = Route & { fareMinor: number; expiresAt: string; meters?: number; ba
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
   const captured = Date.parse(point.capturedAt);
+  const [expired, setExpired] = useState<number>();
+  const valid = Number.isFinite(captured) && Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+    && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
+  useEffect(() => {
+    if (!valid) return;
+    const check = () => { if (Date.now() >= captured + 30000) setExpired(captured); };
+    const timer = setTimeout(check, Math.max(0, captured + 30000 - Date.now()));
+    const subscription = AppState.addEventListener('change', check);
+    setError('');
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [captured, valid]);
+  if (!valid || expired === captured || Date.now() - captured >= 30000 || captured > Date.now() + 5000)
+    return <Text style={styles.muted}>Waiting for a fresh driver position.</Text>;
   function openMap() {
     if (Date.now() - captured >= 30000) {
       setError('Waiting for a fresh position.');
@@ -20,6 +33,7 @@ function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> 
       .catch(() => setError('Could not open Google Maps.'));
   }
   return <>
+    <DriverMap point={point} />
     <Text style={styles.muted}>Driver position at {new Date(captured).toLocaleTimeString()}</Text>
     <Button secondary label="View driver in Google Maps" onPress={openMap} />
     {!!error && <Text style={styles.error}>{error}</Text>}
@@ -85,7 +99,9 @@ function Rider() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
-      {!stale && trip.driverLocation && <DriverPosition key={trip.driverLocation.capturedAt} point={trip.driverLocation} />}
+      {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
+        ? <DriverPosition key={trip.id} point={trip.driverLocation} />
+        : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
       {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
       {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
