@@ -14,6 +14,11 @@ module.exports = {
   name: application.name,
   slug: 'yamu-rider',
   version: '0.1.0',
+  plugins: [['expo-location', {
+    locationWhenInUsePermission: 'Use your location to place your pickup pin.',
+    locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false,
+    isAndroidBackgroundLocationEnabled: false, isIosBackgroundLocationEnabled: false,
+  }]],
   orientation: 'portrait',
   icon: './logo.png',
   scheme: application.id,

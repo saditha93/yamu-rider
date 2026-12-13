@@ -5,17 +5,22 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node prepare-map.cjs"
   },
   "dependencies": {
+    "@react-native-community/geolocation": "^3.4.0",
     "@supabase/supabase-js": "^2.86.0",
     "expo": "57.0.34",
     "expo-dev-client": "~57.0.22",
+    "expo-location": "~57.0.24",
+    "leaflet": "^1.9.4",
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.15.4",
-    "react-native-url-polyfill": "^3.0.0"
+    "react-native-url-polyfill": "^3.0.0",
+    "react-native-webview": "^13.16.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

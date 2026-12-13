@@ -1,10 +1,11 @@
+import { PinMap, type Area } from './PinMap';
 import { useCallback, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
 
-type Route = { id: string; pickup: string; dropoff: string };
-type Quote = Route & { fareMinor: number; expiresAt: string };
+type Route = Area & { dropoff: string };
+type Quote = Route & { fareMinor: number; expiresAt: string; meters?: number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
@@ -30,6 +31,8 @@ function Rider() {
   const ride = useRef<Trip | undefined>(undefined);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [quote, setQuote] = useState<Quote>();
+  const [areaId, setAreaId] = useState<string>();
+  const area = routes.find(item=>item.id===areaId);
   const [loaded, setLoaded] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState('');
@@ -85,13 +88,21 @@ function Rider() {
       {!stale && trip.driverLocation && <DriverPosition key={trip.driverLocation.capturedAt} point={trip.driverLocation} />}
       {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
       {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
-      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); }} />}
+      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
+      {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km straight-line · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
       <Text style={styles.body}>{fare(quote.fareMinor)} · Cash at drop-off</Text>
+      <Text style={styles.muted}>Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</Text>
       <Button label={busy ? 'Requesting…' : 'Request taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
-      <Button secondary label="Choose another route" disabled={busy} onPress={() => setQuote(undefined)} />
-    </View> : <>
+      <Button secondary label="Choose another route" disabled={busy} onPress={() => {setQuote(undefined);setError('');}} />
+    </View> : area?.center ? <>
+      <PinMap key={area.id} area={{...area,center:area.center}} disabled={busy || stale}
+        quote={(pickup,dropoff)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff})))} />
+      <Button secondary label="Back to routes" disabled={busy} onPress={()=>{setAreaId(undefined);setError('');}} />
+    </> : <>
+      {routes.filter(item=>item.center).map(item=><Button key={item.id} label={routes.filter(r=>r.center).length===1?'Choose on map':'Map near '+item.pickup}
+        disabled={busy || stale} onPress={()=>{setAreaId(item.id); setError('');}} />)}
       <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route to see the fare.' : 'No routes are available right now.'}</Text>
       {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
         <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
