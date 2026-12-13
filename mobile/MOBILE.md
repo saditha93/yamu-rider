@@ -24,3 +24,7 @@ Google Play internal testing is a separate release step after developer account 
 ## Driver position acceptance test
 
 Use a staging Driver with foreground sharing enabled after assignment. Confirm Rider displays one yellow car and a capture time. Move the test location, then verify the same marker updates on a foreground refresh. Drag the map and verify the camera stays put until **Follow driver** is tapped. Confirm Google Maps can open the current position. Stop sharing and verify the marker and link disappear after 30 seconds from capture. Repeat with Rider backgrounded, GPS disabled and map tiles unavailable. After cancellation or completion, confirm there is no driver marker. The map shows the most recent fix, without interpolation or road ETA.
+
+## Public staging downloads
+
+Share https://downloads.yamu.taxi/rider or https://downloads.yamu.taxi/rider.apk with testers. Downloads are public. Sign in inside the app with an enabled staging account. Never include passwords or private keys in an app or release. After signing and artifact verification, a separate job uses a short-lived GitHub Actions identity to upload the APK. Check the publish job before announcing a version. Retry a failed publish job without rebuilding. The site retains the current and previous APK per role.

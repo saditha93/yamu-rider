@@ -71,3 +71,40 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
+  publish:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: yamu-rider-staging-${{ github.run_number }}
+          path: release
+      - name: Publish verified staging APK to downloads.yamu.taxi
+        working-directory: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=Yamu-rider-staging.apk
+          digest=$(sha256sum "$file" | cut -d' ' -f1)
+          test "$digest" = "$(cut -d' ' -f1 "$file.sha256")"
+          site=https://downloads.yamu.taxi
+          publish() {
+            local jwt
+            jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fdownloads.yamu.taxi" | jq -er .value)
+            curl -fsS --retry 2 -H "Authorization: Bearer $jwt" \
+              --json "{\"sha256\":\"$digest\",\"size\":$(stat -c%s "$file"),\"complete\":$1}" "$site/api/publish"
+          }
+          result=$(publish false)
+          if ! jq -e '.ready == true' <<<"$result" >/dev/null; then
+            upload=$(jq -er '.url' <<<"$result")
+            curl -fsS --max-time 480 --upload-file "$file" \
+              -H 'Content-Type: application/vnd.android.package-archive' "$upload" >/dev/null
+            publish true | jq -e '.ready == true'
+          fi
+          echo "[Download Yamu rider]($site/rider.apk) · SHA-256 `$digest`" >> "$GITHUB_STEP_SUMMARY"
