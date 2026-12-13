@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { enable, disable, readPreference, sensor, verifyDevice } from './biometrics';
+import { needsLock, nextScreen } from './biometricPolicy';
 import { accessEvents, auth, request } from './client';
 import { AccessDenied, recoveryAction, verifyAccess, type Access } from './sessionRecovery';
 
@@ -7,6 +9,16 @@ export function useSession(role: 'rider' | 'driver') {
   const [access, setAccess] = useState<Access>('checking');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [label, setLabel] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [notice, setNotice] = useState('');
+  const identity = useRef('');
+  const unlocked = useRef('');
+  const leftAt = useRef<number | null>(null);
+  const resetFor = useRef('');
+  const protectedAccount = useRef(false);
+  const prompting = useRef(false);
   const generation = useRef(0);
   const clearing = useRef(false);
   const checking = useRef(false);
@@ -15,6 +27,11 @@ export function useSession(role: 'rider' | 'driver') {
   const signOut = useCallback(async (message = '') => {
     if (!auth || clearing.current) return;
     clearing.current = true;
+    protectedAccount.current = false;
+    unlocked.current = '';
+    identity.current = '';
+    setEnabled(false);
+    setNotice('');
     blocked.current = true;
     generation.current++;
     setAccess('clearing');
@@ -42,8 +59,17 @@ export function useSession(role: 'rider' | 'driver') {
       if (generation.current !== ticket) return;
       if (error) throw error;
       if (!data.session) { setAccess('login'); return; }
+      const id = data.session.user.id;
+      const [preference, method] = await Promise.all([readPreference(id), sensor()]);
+      if (generation.current !== ticket) return;
+      identity.current = id;
+      setLabel(method);
+      protectedAccount.current = preference === 'enabled';
+      setEnabled(protectedAccount.current);
+      const screen = nextScreen(preference, !!method, unlocked.current === id);
+      if (screen === 'locked') { setAccess('locked'); return; }
       await verifyAccess(role, () => request('me'));
-      if (generation.current === ticket) setAccess('ready');
+      if (generation.current === ticket) setAccess(screen);
     } catch (failure) {
       if (generation.current !== ticket) return;
       if (recoveryAction(failure) === 'clear' && failure instanceof AccessDenied) await signOut(failure.message);
@@ -59,6 +85,9 @@ export function useSession(role: 'rider' | 'driver') {
     const { data: { subscription } } = client.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT' && !clearing.current) {
         generation.current++;
+        identity.current = unlocked.current = '';
+        setEnabled(false);
+        setNotice('');
         setAccess('login');
         setError('Your session ended. Please sign in again.');
       }
@@ -66,9 +95,23 @@ export function useSession(role: 'rider' | 'driver') {
     if (AppState.currentState !== 'background') void client.startAutoRefresh();
     const lifecycle = AppState.addEventListener('change', state => {
       if (state === 'active') {
+        const relock = needsLock(leftAt.current, Date.now()) && protectedAccount.current && !!unlocked.current;
+        if (relock) {
+          unlocked.current = '';
+          generation.current++;
+          setAccess('locked');
+        }
+        leftAt.current = null;
+        setHidden(false);
         void client.startAutoRefresh();
-        void restore();
-      } else void client.stopAutoRefresh();
+        if (!relock && !prompting.current) void restore();
+      } else {
+        if (state === 'background') {
+          leftAt.current ??= Date.now();
+          setHidden(true);
+        }
+        void client.stopAutoRefresh();
+      }
     });
     void restore();
     return () => {
@@ -89,6 +132,46 @@ export function useSession(role: 'rider' | 'driver') {
     return () => clearInterval(timer);
   }, [access, restore]);
 
+  const biometric = useCallback(async (action: 'unlock' | 'enable' | 'disable' | 'skip') => {
+    const id = identity.current;
+    if (!id || prompting.current || clearing.current) return;
+    const ticket = generation.current;
+    const stale = () => ticket !== generation.current || AppState.currentState === 'background';
+    prompting.current = true;
+    setBusy(true);
+    setNotice('');
+    try {
+      if (action === 'unlock' || action === 'disable') {
+        if (!await verifyDevice(id)) {
+          setNotice('Biometrics changed or are unavailable. Sign in with your password.');
+          return;
+        }
+      }
+      if (stale()) return;
+      if (action === 'enable') await enable(id);
+      if (action === 'disable' || action === 'skip') await disable(id);
+      if (stale()) return;
+      const active = action === 'enable' || action === 'unlock';
+      unlocked.current = active ? id : '';
+      protectedAccount.current = active;
+      setEnabled(active);
+      if (action === 'unlock') {
+        setAccess('checking');
+        checking.current = false;
+        await restore();
+      } else setAccess('ready');
+    } catch {
+      setNotice('Could not verify your identity. Try again or use your password.');
+    } finally {
+      prompting.current = false;
+      setBusy(false);
+    }
+  }, [restore]);
+
+  useEffect(() => {
+    if (access === 'locked' && label && !hidden && !notice) void biometric('unlock');
+  }, [access, label, hidden, biometric]);
+
   async function signIn(email: string, password: string) {
     if (!auth || busy || checking.current || clearing.current) return;
     setBusy(true);
@@ -101,6 +184,11 @@ export function useSession(role: 'rider' | 'driver') {
           : 'Could not sign in. Check your connection and try again.');
         return;
       }
+      const id = (await auth.auth.getSession()).data.session?.user.id;
+      if (!id) throw Error();
+      if (resetFor.current === id) await disable(id);
+      resetFor.current = '';
+      unlocked.current = id;
       checking.current = false;
       setAccess('checking');
       await restore();
@@ -111,5 +199,9 @@ export function useSession(role: 'rider' | 'driver') {
       setBusy(false);
     }
   }
-  return {access, error, busy, signIn, signOut, restore};
+  function usePassword() {
+    resetFor.current = identity.current;
+    void signOut('Sign in to reset biometric unlock on this device.');
+  }
+  return {usePassword, access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden};
 }

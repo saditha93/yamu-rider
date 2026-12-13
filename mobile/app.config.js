@@ -1,8 +1,8 @@
 const variant = process.env.APP_VARIANT ?? 'local';
 const application = {
-  local: { name: 'yamu.taxi Dev', id: 'taxi.yamu.rider.dev' },
-  staging: { name: 'yamu.taxi Staging', id: 'taxi.yamu.rider.staging', api: 'https://api-staging.yamu.taxi' },
-  production: { name: 'yamu.taxi', id: 'taxi.yamu.rider', api: 'https://api.yamu.taxi' },
+  local: { name: 'Yamu', id: 'taxi.yamu.rider.dev' },
+  staging: { name: 'Yamu', id: 'taxi.yamu.rider.staging', api: 'https://api-staging.yamu.taxi' },
+  production: { name: 'Yamu', id: 'taxi.yamu.rider', api: 'https://api.yamu.taxi' },
 }[variant];
 
 if (!application) throw new Error('Unknown Yamu app variant.');
@@ -14,7 +14,9 @@ module.exports = {
   name: application.name,
   slug: 'yamu-rider',
   version: '0.1.0',
-  plugins: ['expo-secure-store', ['expo-location', {
+  plugins: ['expo-secure-store', ['expo-local-authentication', {
+    faceIDPermission: 'Allow $(PRODUCT_NAME) to use Face ID to unlock your signed-in account.',
+  }], ['expo-location', {
     locationWhenInUsePermission: 'Use your location to place your pickup pin.',
     locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false,
     isAndroidBackgroundLocationEnabled: false, isIosBackgroundLocationEnabled: false,

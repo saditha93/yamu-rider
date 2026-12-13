@@ -87,7 +87,7 @@ function RecentReceipts() {
 }
 
 export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
-  const { access, error, busy, signIn, signOut, restore } = useSession(role);
+  const { access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -110,11 +110,23 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>yamu.taxi{role === 'driver' ? ' Driver' : ''}</Text></View>
+    <View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
-      : access === 'clearFailed' ? <View style={styles.card}>
+      : access === 'locked' ? <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.title}>Welcome back</Text>
+        <Text style={styles.body}>{label ? 'Unlock to continue your ride.' : 'Biometrics unavailable. Sign in with your password to reset unlock.'}</Text>
+        {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
+        {label && <Button disabled={busy} label={'Unlock with ' + label} onPress={() => void biometric('unlock')} />}
+        <Button secondary disabled={busy} label="Use password instead" onPress={usePassword} />
+      </View> : access === 'offer' ? <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.heading}>Use {label} next time?</Text>
+        <Text style={styles.body}>Unlock on this phone after restarting or after a minute away. Anyone enrolled on this phone can unlock your account.</Text>
+        {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
+        <Button disabled={busy} label={'Enable ' + label} onPress={() => void biometric('enable')} />
+        <Button secondary disabled={busy} label="Not now" onPress={() => void biometric('skip')} />
+      </View> : access === 'clearFailed' ? <View style={styles.card}>
         <Text accessibilityRole="alert" style={styles.error}>Could not confirm sign-out. Try again before sharing this device.</Text>
         <Button label="Retry sign-out" onPress={() => void signOut()} />
       </View> : access === 'retry' ? <View style={styles.card}>
@@ -124,7 +136,10 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button secondary label="Sign out" onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         {children}
-        <Button secondary label="Sign out" onPress={() => void signOut()} />
+        {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
+        {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
+          onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
+        <Button secondary disabled={busy} label="Sign out" onPress={() => void signOut()} />
       </> : <>
         <Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Book your taxi' : 'Your next ride'}</Text>
         <View style={styles.card}>
@@ -152,6 +167,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         </View>
       </>}
     </ScrollView>
+    {hidden && <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.teal}]} />}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
 }
 

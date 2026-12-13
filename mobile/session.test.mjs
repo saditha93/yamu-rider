@@ -110,3 +110,27 @@ test('temporary refresh failure keeps the saved session for later recovery', asy
   const online=client(vault,async()=>Response.json(fakeSession()));
   assert.equal((await online.getSession()).data.session.user.id,'test-id');
 });
+
+import { needsLock, nextScreen, biometricLabel } from './biometricPolicy.ts';
+
+test('opt in only on enrolled devices and never bypass an existing lock if sensors disappear', () => {
+  assert.equal(nextScreen(null,false,false),'ready');
+  assert.equal(nextScreen(null,true,true),'offer');
+  assert.equal(nextScreen('skip',true,false),'ready');
+  for (const available of [true,false]) {
+    assert.equal(nextScreen('enabled',available,false),'locked');
+    assert.equal(nextScreen('enabled',available,true),'ready');
+  }
+});
+test('short switches preserve trips and a minute away or clock rollback requires unlock',()=>{
+  assert.equal(needsLock(null,100000),false);
+  assert.equal(needsLock(100,60099),false);
+  assert.equal(needsLock(100,60100),true);
+  assert.equal(needsLock(200,100),true);
+});
+test('biometric labels follow device capabilities',()=>{
+  assert.equal(biometricLabel(true,true,false),'Face ID');
+  assert.equal(biometricLabel(true,false,true),'Touch ID');
+  assert.equal(biometricLabel(false,false,true),'fingerprint');
+  assert.equal(biometricLabel(false,true,true),'biometrics');
+});

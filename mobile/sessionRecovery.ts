@@ -1,4 +1,4 @@
-export type Access = 'checking' | 'login' | 'ready' | 'retry' | 'clearing' | 'clearFailed';
+export type Access = 'offer' | 'locked' | 'checking' | 'login' | 'ready' | 'retry' | 'clearing' | 'clearFailed';
 export class AccessDenied extends Error {}
 
 export async function verifyAccess(role: string, account: () => Promise<{ role: string }>) {

@@ -34,3 +34,9 @@ Share https://downloads.yamu.taxi/rider or https://downloads.yamu.taxi/rider.apk
 The first login after upgrading from an in-memory build requires the staging account password. Supabase stores the session in SecureStore inside the app sandbox. Sign out on shared devices. Local sign-out removes the device session even when remote revocation cannot complete offline. A restart requires a network check of the current role before displaying a ride. Foreground refresh resumes automatically. The ride is read from the server and the app does not persist the PIN, booking commands or GPS sharing preference.
 
 Use Node 24 and run `node --test session.test.mjs`. On Android, sign in, force-stop and reopen during an assigned ride. Verify the existing trip returns without a second request. Repeat offline and restore connectivity. Verify device sign-out survives another restart and a wrong-role account cannot enter. Test Driver location separately because sharing requires a new opt-in after process death. Repeat on iOS before releasing there.
+
+## Optional biometric app lock
+
+On supported phones, sign in once and select Enable on the biometric prompt. Not now leaves the normal persistent session enabled. A setting below the ride controls lets you opt in later or turn the lock off. After enabling, cold start and a minute in the background require the phone's enrolled biometrics. Use password instead signs out of the local session and resets the opt-in after successful password login to the same account. Any enrolled biometric can authorize access. Avoid shared phones.
+
+This is a local app lock on the existing Supabase session. A separate SecureStore item requires native biometric authentication. The system owns fingerprint and face data. Server role verification and session expiry still apply. Test cancellation, removal of enrolled fingerprints, cold start, return from background and the password path on supported physical devices before live rollout.
