@@ -1,3 +1,4 @@
+import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } from './Schedules';
 import { RideHistory, Rating } from './History';
 import { DriverMap, PinMap, type Area } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
@@ -6,7 +7,7 @@ import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = Area & { dropoff: string };
-type Quote = Route & { fareMinor: number; expiresAt: string; meters?: number; baseMinor?: number; perKmMinor?: number };
+type Quote = Route & { schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
@@ -99,6 +100,9 @@ function Rider() {
   const [trip, setTrip] = useState<Trip>();
   const ride = useRef<Trip | undefined>(undefined);
   const [routes, setRoutes] = useState<Route[]>([]);
+  const [later,setLater] = useState(false);
+  const [items,setItems] = useState<Reservation[]>([]);
+  const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
   const [areaId, setAreaId] = useState<string>();
   const area = routes.find(item=>item.id===areaId);
@@ -124,12 +128,15 @@ function Rider() {
           if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
         }
       } else {
-        const [active, available] = await Promise.all([
+        const started = revision.current;
+        const [active, available, reservations] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Route[]>('routes', undefined, signal),
+          request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
+          if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
         }
       }
@@ -140,7 +147,7 @@ function Rider() {
 
   async function action(work: () => Promise<void>) {
     if (pending.current) return;
-    setError(''); pending.current = true; setBusy(true);
+    revision.current++; setError(''); pending.current = true; setBusy(true);
     try { await work(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update your ride.'); }
     finally { pending.current = false; setBusy(false); }
@@ -151,6 +158,7 @@ function Rider() {
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
+      {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
@@ -164,19 +172,30 @@ function Rider() {
         ? 'No driver accepted in time. You can try again.' : 'Reason · ' + trip.cancellationReason}</Text>}
       {['requested','assigned','arrived'].includes(trip.status) && <CancelRide key={trip.id + trip.status}
         disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
-      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
+      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
       {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km straight-line · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
       <Text style={styles.body}>{fare(quote.fareMinor)} · Cash at drop-off</Text>
       <Text style={styles.muted}>Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</Text>
+      {later && quote.schedule ? <SchedulePicker window={quote.schedule} disabled={busy || stale}
+        back={()=>{setLater(false);setError('');}}
+        submit={pickupAt=>void action(async()=>{
+          const result = await request<Reservation[]>('schedules',{quoteId:quote.id,pickupAt});
+          setItems(result); setQuote(undefined); setLater(false); setAreaId(undefined);
+        })}/> : <>
+      {quote.schedule && <Button secondary label="Schedule for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
       <Button label={busy ? 'Requesting…' : 'Request taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
       <Button secondary label="Choose another route" disabled={busy} onPress={() => {setQuote(undefined);setError('');}} />
+      </>}
     </View> : area?.center ? <>
       <PinMap key={area.id} area={{...area,center:area.center}} disabled={busy || stale}
         quote={(pickup,dropoff)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff})))} />
       <Button secondary label="Back to routes" disabled={busy} onPress={()=>{setAreaId(undefined);setError('');}} />
     </> : <>
+      <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
+        setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
+      })}/>
       {routes.filter(item=>item.center).map(item=><Button key={item.id} label={routes.filter(r=>r.center).length===1?'Choose on map':'Map near '+item.pickup}
         disabled={busy || stale} onPress={()=>{setAreaId(item.id); setError('');}} />)}
       <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route to see the fare.' : 'No routes are available right now.'}</Text>
