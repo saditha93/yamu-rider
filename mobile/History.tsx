@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { fare, request, type Trip } from './client';
+import { Button, CashReceipt, styles } from './Shell';
+
+type Review = { stars: number; comment: string };
+type Issue = { category: string; status: string; reply: string | null };
+type Entry = Trip & { endedAt: string; review: Review | null; issue: Issue | null; cancellationReason?: string };
+type Page = { items: Entry[]; next: string | null };
+const when = new Intl.DateTimeFormat('en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
+
+function Report({ id, initial }: { id: string; initial: Issue | null }) {
+  const [issue, setIssue] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const [category, choose] = useState('');
+  const [details, edit] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function send() {
+    setBusy(true);
+    setError('');
+    try { setIssue(await request<Issue>('support', { tripId: id, category, details: details.trim() })); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Try again.'); }
+    finally { setBusy(false); }
+  }
+  if (issue) return <View style={{ gap: 6 }}>
+    <Text style={styles.body}>Support · {issue.category} · {issue.status}</Text>
+    {!!issue.reply && <Text selectable style={styles.body}>Dispatch · {issue.reply}</Text>}
+  </View>;
+  if (!open) return <Button secondary label="Report a problem" onPress={() => setOpen(true)} />;
+  return <>
+    <Text style={styles.heading}>Contact dispatch</Text>
+    <Text style={styles.muted}>One report per ride. For emergencies, contact local emergency services directly.</Text>
+    {['Fare', 'Lost item', 'Conduct', 'Other'].map(value =>
+      <Button key={value} secondary={value !== category} disabled={busy} label={(value === category ? '✓ ' : '') + value}
+        onPress={() => choose(value)} />)}
+    <TextInput accessibilityLabel="Problem details" multiline maxLength={1000} editable={!busy}
+      style={[styles.input, { minHeight: 90 }]} placeholder="What happened? Leave out passwords and PINs."
+      placeholderTextColor="#536761" value={details} onChangeText={edit} />
+    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    <Button disabled={busy || !category || details.trim().length < 5} label={busy ? 'Sending…' : 'Send report'} onPress={() => void send()} />
+    <Button secondary disabled={busy} label="Cancel report" onPress={() => setOpen(false)} />
+  </>;
+}
+
+function Record({ item }: { item: Entry }) {
+  const [expanded, setExpanded] = useState(false);
+  return <View style={styles.card}>
+    <Text style={styles.muted}>{when.format(new Date(item.endedAt))} · {item.status}</Text>
+    <Text style={styles.body}>{item.pickup} → {item.dropoff}</Text>
+    {item.status === 'completed' ? <CashReceipt trip={item} /> :
+      <Text style={styles.muted}>{item.cancellationReason ?? 'Cancelled'} · #{item.id.slice(0, 12).toUpperCase()}</Text>}
+    <Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
+      onPress={() => setExpanded(v => !v)} />
+    <View style={{ display: expanded ? "flex" : "none", gap: 10 }}>
+      {item.status === 'completed' && <Rating id={item.id} initial={item.review} />}
+      <Report id={item.id} initial={item.issue} />
+    </View>
+  </View>;
+}
+
+export function RideHistory() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button secondary label={open ? 'Close ride history' : 'Ride history & receipts'} onPress={() => setOpen(v => !v)} />
+    {open && <HistoryList />}
+  </>;
+}
+
+function HistoryList() {
+  const [items, setItems] = useState<Entry[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [query, setQuery] = useState({ cursor: '' });
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setBusy(true);
+    setFailed(false);
+    request<Page>('history' + (query.cursor ? '?before=' + query.cursor : ''), undefined, controller.signal)
+      .then(page => {
+        if (controller.signal.aborted) return;
+        setItems(old => query.cursor ? [...old, ...page.items] : page.items);
+        setNext(page.next);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [query]);
+  return <>
+    <Text style={styles.heading}>Your rides</Text>
+    {items.map(item => <Record key={item.id} item={item} />)}
+    {busy ? <Text style={styles.muted}>Loading rides…</Text> : failed ?
+      <Button secondary label="Retry loading rides" onPress={() => setQuery({ ...query })} /> :
+      next ? <Button secondary label="Earlier rides" onPress={() => setQuery({ cursor: next })} /> :
+      !items.length && <Text style={styles.muted}>No past rides yet.</Text>}
+  </>;
+}
+
+export function Rating({ id, initial }: { id: string; initial?: Review | null }) {
+  const [review, setReview] = useState(initial);
+  const [stars, rate] = useState(0);
+  const [comment, edit] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function send() {
+    setBusy(true);
+    setError('');
+    try { setReview(await request<Review>('reviews', { tripId: id, stars, comment: comment.trim() })); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Please retry.'); }
+    finally { setBusy(false); }
+  }
+  if (review) return <>
+    <Text style={styles.heading}>Your rating · {review.stars}/5</Text>
+    {!!review.comment && <Text style={styles.body}>{review.comment}</Text>}
+  </>;
+  return <>
+    <Text style={styles.heading}>How was your driver?</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n + ' out of 5'}
+        accessibilityState={{ selected: stars === n }} disabled={busy} onPress={() => rate(n)}
+        style={{ flex: 1, alignItems: 'center', minHeight: 48 }}>
+        <Text style={{ fontSize: 34, color: n <= stars ? '#a86200' : '#61756d' }}>{n <= stars ? '★' : '☆'}</Text>
+      </Pressable>)}
+    </View>
+    {stars > 0 && <>
+      <Text style={styles.muted}>Your comment goes to dispatch. Drivers see their average rating.</Text>
+      <TextInput accessibilityLabel="Private review" placeholder="Optional feedback" placeholderTextColor="#536761" multiline
+        style={styles.input} maxLength={500} value={comment} editable={!busy} onChangeText={edit} />
+      <Button label={busy ? 'Saving…' : 'Submit ' + stars + '/5 rating'} disabled={busy} onPress={() => void send()} />
+    </>}
+    {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+  </>;
+}

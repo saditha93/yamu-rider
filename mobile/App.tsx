@@ -1,8 +1,9 @@
+import { RideHistory, Rating } from './History';
 import { DriverMap, PinMap, type Area } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { AppState, Linking, Text, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
-import { Button, CashReceipt, ReceiptHistory, Shell, styles, useForegroundRefresh } from './Shell';
+import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = Area & { dropoff: string };
 type Quote = Route & { fareMinor: number; expiresAt: string; meters?: number; baseMinor?: number; perKmMinor?: number };
@@ -151,7 +152,7 @@ function Rider() {
     {trip ? <View style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
-      {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
+      {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&
         <PickupCheck key={trip.id + ':' + trip.status + ':' + stale} trip={trip} stale={stale} />}
@@ -182,7 +183,7 @@ function Rider() {
       {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
         <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
       </View>)}
-      <ReceiptHistory />
+      <RideHistory />
     </>}
   </>;
 }
