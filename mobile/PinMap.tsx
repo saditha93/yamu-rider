@@ -1,3 +1,4 @@
+import { Places } from './Places';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import WebView from 'react-native-webview';
@@ -108,6 +109,14 @@ export function PinMap({ area, disabled, quote }: {
     </Pressable>)}
     {!!error && <Text style={styles.error}>{error}</Text>}
     <Button secondary label={locating?'Finding you…':'Use my GPS for pickup'} disabled={disabled || locating} onPress={()=>void locate()} />
+    <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled || locating}
+      choose={(point,key) => {
+        const next = { ...pins, [key]:point };
+        setPins(next);
+        draw(next,key);
+        setError('');
+        select(key === 'pickup' ? 'dropoff' : 'pickup');
+      }} />
     <Button label="Get map fare" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
       onPress={()=>quote(pins.pickup!,pins.dropoff!)} />
   </View>;
