@@ -40,6 +40,32 @@ function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> 
   </>;
 }
 
+function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
+  const identity = trip.pickupIdentity;
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      if (state !== 'active') setConfirmed(false);
+    });
+    return () => listener.remove();
+  }, []);
+  if (!identity) return <Text style={styles.error}>Vehicle details unavailable. Wait for confirmation before boarding.</Text>;
+  return <View style={{ backgroundColor: '#edf4ef', borderRadius: 16, padding: 15, gap: 9 }}>
+    <Text style={styles.heading}>Your driver · {identity.name}</Text>
+    <Text style={styles.body}>{identity.colour} {identity.vehicle}</Text>
+    <Text accessibilityLabel={'Registration plate ' + identity.plate.split('').join(' ')}
+      style={{ color: '#123a34', backgroundColor: '#ffda8b', alignSelf: 'flex-start', paddingHorizontal: 12,
+        paddingVertical: 6, borderRadius: 8, fontWeight: '800', fontSize: 26, letterSpacing: 2 }}>{identity.plate}</Text>
+    {trip.status !== 'in_progress' && <>
+      <Text style={styles.muted}>Check the vehicle and plate before boarding. If they differ, keep your PIN private and cancel the ride.</Text>
+      {trip.status === 'arrived' && !!trip.pickupPin && !stale && (confirmed
+        ? <><Text style={styles.body}>Tell your driver this pickup PIN</Text><Text style={styles.pin}>{trip.pickupPin}</Text>
+          <Button secondary label="Hide PIN" onPress={() => setConfirmed(false)} /></>
+        : <Button label="Vehicle matches · Show PIN" onPress={() => setConfirmed(true)} />)}
+    </>}
+  </View>;
+}
+
 function Rider() {
   const [trip, setTrip] = useState<Trip>();
   const ride = useRef<Trip | undefined>(undefined);
@@ -99,10 +125,11 @@ function Rider() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <CashReceipt trip={trip} /> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
+      {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&
+        <PickupCheck key={trip.id + ':' + trip.status + ':' + stale} trip={trip} stale={stale} />}
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
-      {!!trip.pickupPin && <><Text style={styles.body}>Share this pickup PIN with your driver</Text><Text style={styles.pin}>{trip.pickupPin}</Text></>}
       {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
