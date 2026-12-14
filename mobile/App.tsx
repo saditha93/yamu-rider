@@ -66,6 +66,34 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
   </View>;
 }
 
+function SearchTimer({ trip }: { trip: Trip }) {
+  const [seconds, setSeconds] = useState<number>();
+  useEffect(() => {
+    if (!trip.searchUntil || !trip.serverTime) return;
+    const end = performance.now() + Date.parse(trip.searchUntil) - Date.parse(trip.serverTime);
+    const tick = () => setSeconds(Math.max(0, Math.ceil((end - performance.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 500);
+    return () => clearInterval(timer);
+  }, [trip.searchUntil, trip.serverTime]);
+  if (seconds == null) return null;
+  return <Text style={styles.muted}>{seconds
+    ? 'Looking for a driver · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' remaining'
+    : 'Checking final search result…'}</Text>;
+}
+
+function CancelRide({ disabled, cancel }: { disabled: boolean; cancel: (reason: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button secondary disabled={disabled} label="Cancel ride" onPress={() => setOpen(true)} />;
+  return <View style={{ gap: 9 }}>
+    <Text style={styles.heading}>Why are you cancelling?</Text>
+    <Text style={styles.muted}>Choose a reason to cancel this ride.</Text>
+    {['Plans changed', 'Wait too long', 'Wrong pickup', 'Vehicle mismatch', 'Other'].map(reason =>
+      <Button key={reason} secondary disabled={disabled} label={reason} onPress={() => cancel(reason)} />)}
+    <Button disabled={disabled} label="Keep ride" onPress={() => setOpen(false)} />
+  </View>;
+}
+
 function Rider() {
   const [trip, setTrip] = useState<Trip>();
   const ride = useRef<Trip | undefined>(undefined);
@@ -130,7 +158,11 @@ function Rider() {
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
-      {['requested','assigned','arrived'].includes(trip.status) && <Button secondary disabled={busy || stale} label="Cancel ride" onPress={() => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', {})))} />}
+      {trip.status === 'requested' && <SearchTimer trip={trip} />}
+      {trip.status === 'cancelled' && !!trip.cancellationReason && <Text style={styles.body}>{trip.cancellationReason === 'No driver available'
+        ? 'No driver accepted in time. You can try again.' : 'Reason · ' + trip.cancellationReason}</Text>}
+      {['requested','assigned','arrived'].includes(trip.status) && <CancelRide key={trip.id + trip.status}
+        disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
