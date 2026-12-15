@@ -10,11 +10,18 @@ if (application.api && process.env.EXPO_PUBLIC_API_URL !== application.api) {
   throw new Error('Yamu app variant and API URL must match.');
 }
 
+const push = process.env.EXPO_PUBLIC_ANDROID_PUSH === '1';
+if (push && variant !== 'staging') throw Error('Only staging push is configured.');
+if (push) {
+  const config = require('./google-services.json');
+  if (!config.client?.some(c=>c.client_info?.android_client_info?.package_name===application.id))
+    throw Error('Firebase Android application does not match this variant.');
+}
 module.exports = {
   name: application.name,
   slug: 'yamu-rider',
   version: '0.1.0',
-  plugins: ['expo-secure-store', ['expo-local-authentication', {
+  plugins: [...(push ? [['expo-notifications',{defaultChannel:'rides',color:'#104b41'}]] : []), 'expo-secure-store', ['expo-local-authentication', {
     faceIDPermission: 'Allow $(PRODUCT_NAME) to use Face ID to unlock your signed-in account.',
   }], ['expo-location', {
     locationWhenInUsePermission: 'Use your location to place your pickup pin.',
@@ -24,7 +31,7 @@ module.exports = {
   orientation: 'portrait',
   icon: './logo.png',
   scheme: application.id,
-  android: { package: application.id },
+  android: { package: application.id, ...(push ? {googleServicesFile:'./google-services.json'} : {}) },
   ios: { bundleIdentifier: application.id },
   owner: 'lotuspath',
   extra: { environment: variant, eas: { projectId: '9c66c8b9-3b44-4c83-a864-298151fad93c' } },

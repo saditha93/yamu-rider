@@ -1,3 +1,4 @@
+import { disconnectPush } from './RideAlerts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { enable, disable, readPreference, sensor, verifyDevice } from './biometrics';
@@ -37,6 +38,7 @@ export function useSession(role: 'rider' | 'driver') {
     setAccess('clearing');
     setBusy(false);
     try {
+      await disconnectPush();
       await auth.auth.signOut({ scope: 'local' });
       // A network error revoking the remote session is safe only if local
       // removal succeeded. Never reopen the previous user's ride on failure.
@@ -84,6 +86,7 @@ export function useSession(role: 'rider' | 'driver') {
     accessEvents.add(rejected);
     const { data: { subscription } } = client.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT' && !clearing.current) {
+        void disconnectPush();
         generation.current++;
         identity.current = unlocked.current = '';
         setEnabled(false);

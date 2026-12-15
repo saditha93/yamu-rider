@@ -51,6 +51,19 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           node --test session.test.mjs
+      - name: Configure Android ride alerts
+        env:
+          FIREBASE_ANDROID: ${{ secrets.YAMU_STAGING_GOOGLE_SERVICES }}
+        run: |
+          if [[ -n "$FIREBASE_ANDROID" ]]; then
+            printf '%s' "$FIREBASE_ANDROID" > google-services.json
+            echo "EXPO_PUBLIC_ANDROID_PUSH=1" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/apk-staging-push-* ]]; then
+            echo "::error::Missing staging Firebase Android configuration"
+            exit 1
+          else
+            echo "::warning::Building without Android ride alerts"
+          fi
       - name: Generate local Android project
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"

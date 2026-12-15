@@ -1,3 +1,4 @@
+import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -103,6 +104,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button secondary label="Sign out" onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         {children}
+        <RideAlerts role={role} />
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
