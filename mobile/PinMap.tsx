@@ -1,6 +1,8 @@
+import { GoogleMap, googleMapsEnabled } from './GoogleMap';
+import { request } from './client';
 import { Places } from './Places';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import WebView from 'react-native-webview';
 import * as Location from 'expo-location';
 import leaflet from './leaflet.generated.json';
@@ -61,6 +63,18 @@ export function PinMap({ area, disabled, quote }: {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [failed, setFailed] = useState(false);
+  const [address,setAddress] = useState('');
+  const [results,setResults] = useState<(Point & {label:string})[]>([]);
+  const [searching,setSearching] = useState(false);
+  async function search() {
+    setSearching(true); setResults([]); setError('');
+    try {
+      const found=await request<(Point & {label:string})[]>('map-address',{address:address.trim()});
+      setResults(found);
+      if(!found.length)setError('No address found. Try another name.');
+    } catch(e) {setError(e instanceof Error?e.message:'Address search unavailable.');}
+    finally {setSearching(false);}
+  }
   const source = useMemo(() => ({ html: documentFor(area.center), baseUrl: 'https://yamu.taxi/' }),
     [area.center.latitude, area.center.longitude]);
   function draw(next: Stops, focus = '') {
@@ -87,7 +101,13 @@ export function PinMap({ area, disabled, quote }: {
   }
   return <View style={{gap:10}}>
     <Text style={styles.muted}>Tap the map to set your {active === 'pickup' ? 'pickup' : 'drop-off'}. Both pins must be within {area.radiusKm} km of {area.pickup}.</Text>
-    <View style={{height:275, borderRadius:16, overflow:'hidden'}}>
+    {googleMapsEnabled && <>
+      <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Search an address in Sri Lanka" maxLength={160} editable={!searching && !disabled}/>
+      <Button secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
+      {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude});setResults([]);setAddress('');}}/>)}
+    </>}
+    {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff}
+      choose={point=>{if(!disabled && !locating) place(point);}}/> : <View style={{height:275, borderRadius:16, overflow:'hidden'}}>
       <WebView ref={ref} source={source} originWhitelist={['*']} javaScriptCanOpenWindowsAutomatically={false}
         onShouldStartLoadWithRequest={e => e.url === 'https://yamu.taxi/' || e.url === 'about:blank'}
         applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi)" cacheEnabled
@@ -101,7 +121,7 @@ export function PinMap({ area, disabled, quote }: {
           } catch { setError('Please select the pin again.'); }
         }} />
       <Attribution onError={()=>setError('Could not open attribution.')} />
-    </View>
+    </View>}
     {failed && <Text style={styles.error}>Map unavailable. Check your connection or choose a preset route.</Text>}
     {(['pickup','dropoff'] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===active}}
       disabled={disabled || locating} onPress={()=>select(key)} style={{padding:12,borderRadius:12,backgroundColor:key===active?'#ffe1a2':'white'}}>
@@ -140,6 +160,7 @@ export function DriverMap({ point }: { point: Point }) {
     ref.current?.injectJavaScript('window.showDriver?.(' + [Number(latitude),Number(longitude),following].join(',') + ');true;');
   }
   useEffect(update, [latitude, longitude, following]);
+  if(googleMapsEnabled) return <GoogleMap center={point} driver={point} follow />;
   return <>
     <View style={{height:218, borderRadius:16, overflow:'hidden'}}>
       <WebView ref={ref} source={source} accessibilityLabel="Driver location map"

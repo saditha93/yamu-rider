@@ -7,7 +7,7 @@ import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = Area & { dropoff: string };
-type Quote = Route & { schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; baseMinor?: number; perKmMinor?: number };
+type Quote = Route & { schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
@@ -175,7 +175,8 @@ function Rider() {
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
-      {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km straight-line · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
+      {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
+      {quote.durationSeconds!=null && <Text style={styles.muted}>Estimated travel time · {Math.ceil(quote.durationSeconds/60)} min</Text>}
       <Text style={styles.body}>{fare(quote.fareMinor)} · Cash at drop-off</Text>
       <Text style={styles.muted}>Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</Text>
       {later && quote.schedule ? <SchedulePicker window={quote.schedule} disabled={busy || stale}

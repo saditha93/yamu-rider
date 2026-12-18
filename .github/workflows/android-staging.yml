@@ -64,6 +64,17 @@ jobs:
           else
             echo "::warning::Building without Android ride alerts"
           fi
+      - name: Configure staging maps
+        env:
+          MAPS_KEY: ${{ secrets.YAMU_STAGING_ANDROID_MAPS_KEY }}
+        run: |
+          if [[ -n "$MAPS_KEY" ]]; then
+            echo "YAMU_ANDROID_MAPS_KEY=$MAPS_KEY" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_GOOGLE_MAPS=1" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/apk-staging-maps-* ]]; then
+            echo "::error::Missing restricted staging Maps SDK key"
+            exit 1
+          fi
       - name: Generate local Android project
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
