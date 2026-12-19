@@ -164,13 +164,13 @@ function Rider() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
-      {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
+      {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&
         <PickupCheck key={trip.id + ':' + trip.status + ':' + stale} trip={trip} stale={stale} />}
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
-        ? <DriverPosition key={trip.id} point={trip.driverLocation} />
+        ? <DriverPosition key={"driver-position:"+trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
       {trip.status === 'requested' && <SearchTimer trip={trip} />}
       {trip.status === 'cancelled' && !!trip.cancellationReason && <Text style={styles.body}>{trip.cancellationReason === 'No driver available'
