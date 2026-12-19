@@ -1,21 +1,22 @@
+import {Icon,Reveal} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Modal, StatusBar, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { auth, fare, type Trip } from './client';
 
-const colors = { ink: '#172b27', teal: '#123a34', amber: '#ffc65a', paper: '#f8f5eb', muted: '#536761' };
+const colors = { ink: '#172b27', teal: '#123e37', amber: '#f7bf48', paper: '#f5f7f6', muted: '#536761' };
 export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
-  header: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 40, height: 40, borderRadius: 9 },
   brand: { color: 'white', fontSize: 21, fontWeight: '800', flex: 1 },
-  page: { padding: 20, gap: 15, paddingBottom: 56 },
-  card: { padding: 17, borderWidth: 1, borderColor: '#dae3d9', borderRadius: 19, backgroundColor: 'white', gap: 11 },
-  title: { fontSize: 36, lineHeight: 40, fontWeight: '800', color: colors.ink, letterSpacing: -1.4 },
-  heading: { fontSize: 21, fontWeight: '700', color: colors.ink },
+  page: { padding: 18, gap: 14, paddingBottom: 28 },
+  card: { padding: 17, borderWidth: 1, borderColor: '#dae3d9', borderRadius: 22, backgroundColor: 'white', gap: 12 },
+  title: { fontSize: 31, lineHeight: 37, fontWeight: '800', color: colors.ink, letterSpacing: -1.4 },
+  heading: { fontSize: 20, fontWeight: '700', color: colors.ink },
   body: { fontSize: 16, color: colors.ink },
   muted: { fontSize: 15, color: colors.muted },
   error: { fontSize: 15, color: '#752e27' },
@@ -23,8 +24,8 @@ export const styles = StyleSheet.create({
   passwordRow: { position: 'relative' },
   passwordInput: { paddingRight: 54 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 48, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 11, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center' },
-  secondary: { backgroundColor: '#e6eee6' },
+  button: { minHeight: 50, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center' },
+  secondary: { backgroundColor: '#e8f0ed' },
   disabled: { opacity: .5 },
   buttonText: { fontWeight: '700', color: colors.ink, fontSize: 15 },
   pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontWeight: '800' },
@@ -32,7 +33,7 @@ export const styles = StyleSheet.create({
 
 export function Button({ label, onPress, disabled, secondary }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={disabled}
-    style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]} onPress={onPress}>
+    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {opacity:.78,transform:[{scale:.99}]}]} onPress={onPress}>
     <Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
 }
@@ -59,6 +60,8 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [account, setAccount] = useState(false);
+  useEffect(()=>{if(access!=='ready')setAccount(false);},[access]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') setShowPassword(false);
@@ -78,7 +81,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text></View>
+    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={()=>setAccount(true)} style={{padding:10,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
@@ -104,13 +107,13 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button secondary label="Sign out" onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         {children}
-        <RideAlerts role={role} />
+        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>Account</Text><View style={styles.card}><RideAlerts role={role}/>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
-        <Button secondary disabled={busy} label="Sign out" onPress={() => void signOut()} />
+        <Button secondary disabled={busy} label="Sign out" onPress={() => {setAccount(false);void signOut();}} /></View><Button secondary label="Back to home" onPress={()=>setAccount(false)}/></ScrollView></SafeAreaView></Modal>
       </> : <>
-        <Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Book your taxi' : 'Your next ride'}</Text>
+        <Reveal><View style={{padding:20,borderRadius:22,backgroundColor:'#e6f0eb',gap:10}}><Icon name={role==='rider'?'car':'route'} size={40}/><Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Your ride, your way.' : 'Drive with Yamu.'}</Text><Text style={styles.muted}>Sign in to your account.</Text></View></Reveal>
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>Sign in</Text>
           <Text style={styles.body}>Email</Text>

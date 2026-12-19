@@ -12,7 +12,7 @@ import { Button, styles } from './Shell';
 export type Point = { latitude: number; longitude: number };
 export type Area = { id: string; pickup: string; center?: Point; radiusKm?: number };
 type Stops = { pickup?: Point; dropoff?: Point };
-const line = (p: Point) => p.latitude.toFixed(5) + ', ' + p.longitude.toFixed(5);
+const line = (_p: Point) => 'Selected on map';
 
 function documentFor(center: Point) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -55,13 +55,14 @@ function documentFor(center: Point) {
 }
 
 export function PinMap({ area, disabled, quote }: {
-  area: Area & { center: Point }; disabled: boolean; quote: (pickup: Point, dropoff: Point, stops:Point[]) => void;
+  area: Area & { center: Point }; disabled: boolean; quote: (pickup: Point, dropoff: Point, stops:Point[],labels:{pickupLabel?:string;dropoffLabel?:string}) => void;
 }) {
   const ref = useRef<WebView>(null);
   const [active, select] = useState<keyof Stops>('pickup');
   const [stops,setStops]=useState<Point[]>([]);
   const [addingStop,setAddingStop]=useState(false);
   const [pins, setPins] = useState<Stops>({});
+  const [labels,setLabels]=useState<{pickupLabel?:string;dropoffLabel?:string}>({});
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [failed, setFailed] = useState(false);
@@ -82,11 +83,12 @@ export function PinMap({ area, disabled, quote }: {
   function draw(next: Stops, focus = '') {
     ref.current?.injectJavaScript('window.renderPins?.(' + JSON.stringify(next) + ',' + JSON.stringify(focus) + ');true;');
   }
-  function place(point: Point, gps = false) {
+  function place(point: Point, gps = false, label?:string) {
     if(addingStop && !gps){setStops(old=>old.length<3?[...old,point]:old);setAddingStop(false);return;}
     const key = gps ? 'pickup' : active;
     const next = { ...pins, [key]: point };
     setPins(next);
+    setLabels(old=>({...old,[key+"Label"]:label}));
     draw(next, gps ? key : '');
     setError('');
     if (key === 'pickup') select('dropoff');
@@ -107,7 +109,7 @@ export function PinMap({ area, disabled, quote }: {
     {googleMapsEnabled && <>
       <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Search an address in Sri Lanka" maxLength={160} editable={!searching && !disabled}/>
       <Button secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
-      {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude});setResults([]);setAddress('');}}/>)}
+      {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude},false,result.label);setResults([]);setAddress('');}}/>)}
     </>}
     {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops}
       choose={point=>{if(!disabled && !locating) place(point);}}/> : <View style={{height:275, borderRadius:16, overflow:'hidden'}}>
@@ -136,6 +138,7 @@ export function PinMap({ area, disabled, quote }: {
       choose={(point,key) => {
         const next = { ...pins, [key]:point };
         setPins(next);
+        setLabels(old=>({...old,[key+"Label"]:undefined}));
         draw(next,key);
         setError('');
         select(key === 'pickup' ? 'dropoff' : 'pickup');
@@ -143,7 +146,7 @@ export function PinMap({ area, disabled, quote }: {
     {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · {line(p)}</Text><Button secondary label={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>setStops(old=>old.filter((_,j)=>i!==j))}/></View>)}
     <Button secondary label={addingStop?'Tap map to place stop':'Add intermediate stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>setAddingStop(true)}/>
     <Button label="Get map fare" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
-      onPress={()=>quote(pins.pickup!,pins.dropoff!,stops)} />
+      onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)} />
   </View>;
 }
 

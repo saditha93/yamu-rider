@@ -41,10 +41,10 @@ export function RouteEditor({trip,disabled,applied}:{trip:Trip;disabled:boolean;
     <Text style={styles.muted}>Tap the map for the new destination. To add a stop, select Add stop first. Completed stops remain in the fare. The revised total uses the full planned route from pickup.</Text>
     <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={destination} stops={stops}
       choose={point=>{if(busy||disabled||version!==trip.version)return;setPreview(undefined);if(adding){setStops(old=>old.length<3?[...old,point]:old);setAdding(false);}else setDestination(point);}}/>
-    {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}</Text>
+    {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · Selected on map</Text>
       {i>=completed && <Button secondary label={'Remove stop '+(i+1)} disabled={busy||disabled} onPress={()=>{setStops(old=>old.filter((_,j)=>i!==j));setPreview(undefined);}}/>}</View>)}
     <Button secondary label={adding?'Tap map to place stop':'Add stop'} disabled={busy||disabled||adding||stops.length>=3} onPress={()=>setAdding(true)}/>
-    {destination && <Text style={styles.body}>Destination · {destination.latitude.toFixed(5)}, {destination.longitude.toFixed(5)}</Text>}
+    {destination && <Text style={styles.body}>Destination · Selected on map</Text>}
     {version!==trip.version && <Text style={styles.error}>Ride has changed. Close and reopen route editing.</Text>}
     {preview && <><Text style={styles.heading}>{fare(preview.previousFareMinor)} → {fare(preview.fareMinor)}</Text>
       <Text style={styles.body}>{(preview.meters/1000).toFixed(2)} km · Estimate expires in 3 minutes</Text>

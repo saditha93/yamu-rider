@@ -1,3 +1,4 @@
+import {RouteSummary,Tile,Reveal} from './Design';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { fare, request, type Trip } from './client';
@@ -47,7 +48,7 @@ function Record({ item }: { item: Entry }) {
   const [expanded, setExpanded] = useState(false);
   return <View style={styles.card}>
     <Text style={styles.muted}>{when.format(new Date(item.endedAt))} · {item.status}</Text>
-    <Text style={styles.body}>{item.pickup} → {item.dropoff}</Text>
+    <RouteSummary pickup={item.pickup} dropoff={item.dropoff}/>
     {item.status === 'completed' ? <CashReceipt trip={item} /> :
       <Text style={styles.muted}>{item.cancellationReason ?? 'Cancelled'} · #{item.id.slice(0, 12).toUpperCase()}</Text>}
     <Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
@@ -62,8 +63,8 @@ function Record({ item }: { item: Entry }) {
 export function RideHistory() {
   const [open, setOpen] = useState(false);
   return <>
-    <Button secondary label={open ? 'Close ride history' : 'Ride history & receipts'} onPress={() => setOpen(v => !v)} />
-    {open && <HistoryList />}
+    <Tile icon="route" title={open?'Close ride history':'Ride history & receipts'} subtitle="View your trips and receipts" onPress={()=>setOpen(v=>!v)}/>
+    {open && <Reveal><HistoryList /></Reveal>}
   </>;
 }
 

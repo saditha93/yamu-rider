@@ -1,3 +1,4 @@
+import {Reveal,RouteSummary,Tile} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
@@ -157,7 +158,7 @@ function Rider() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Where to?'}</Text>
+    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Where to?'}</Text></Reveal>
     <Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -165,8 +166,8 @@ function Rider() {
       <Text style={styles.muted}>Your trip</Text>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
-      <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
-      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
+      <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
+      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
       {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
@@ -183,7 +184,7 @@ function Rider() {
         disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
       {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
-      <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
+      <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
       {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
       {quote.durationSeconds!=null && <Text style={styles.muted}>Estimated travel time · {Math.ceil(quote.durationSeconds/60)} min</Text>}
       {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
@@ -201,16 +202,16 @@ function Rider() {
       </>}
     </View> : area?.center ? <>
       <PinMap key={area.id} area={{...area,center:area.center}} disabled={busy || stale}
-        quote={(pickup,dropoff,stops)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff,stops})))} />
+        quote={(pickup,dropoff,stops,labels)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff,stops,...labels})))} />
       <Button secondary label="Back to routes" disabled={busy} onPress={()=>{setAreaId(undefined);setError('');}} />
     </> : <>
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
         setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
       })}/>
-      {routes.filter(item=>item.center).map(item=><Button key={item.id} label={routes.filter(r=>r.center).length===1?'Choose on map':'Map near '+item.pickup}
+      {routes.filter(item=>item.center).map(item=><Tile key={item.id} icon="pin" title={routes.filter(r=>r.center).length===1?'Where are you going?':'Map near '+item.pickup} subtitle="Choose pickup and destination"
         disabled={busy || stale} onPress={()=>{setAreaId(item.id); setError('');}} />)}
-      <Text style={styles.muted}>{!loaded ? 'Checking available rides…' : routes.length ? 'Choose a route to see the fare.' : 'No routes are available right now.'}</Text>
-      {routes.map(route => <View key={route.id} style={styles.card}><Text style={styles.heading}>{route.pickup} → {route.dropoff}</Text>
+      <Text style={styles.heading}>{!loaded ? 'Finding available rides…' : routes.length ? 'Available routes' : 'No rides available right now'}</Text>
+      {routes.map(route => <View key={route.id} style={styles.card}><RouteSummary pickup={route.pickup} dropoff={route.dropoff}/>
         <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
       </View>)}
       <RideHistory />
