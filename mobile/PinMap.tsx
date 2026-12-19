@@ -89,6 +89,7 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
   function draw(next:Stops,focusKey=''){ref.current?.injectJavaScript('window.renderPins?.('+JSON.stringify(next)+','+JSON.stringify(focusKey)+');true;');}
   function inside(point:Point){return km(area.center,point)<=(area.radiusKm??20);}
   function place(point:Point,key:keyof Stops| 'stop',label?:string,pan=false){
+    point={latitude:point.latitude,longitude:point.longitude};
     if(!inside(point)){setError('Choose a place inside the service area.');return;}
     const previous=draftRef.current;
     if(key==='stop'){
