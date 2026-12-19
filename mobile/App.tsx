@@ -1,3 +1,4 @@
+import { RouteEditor } from './RouteEditor';
 import {TrafficEta} from './TrafficEta';
 import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } from './Schedules';
 import { RideHistory, Rating } from './History';
@@ -8,7 +9,7 @@ import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = Area & { dropoff: string };
-type Quote = Route & { schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
+type Quote = Route & { stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
@@ -160,8 +161,10 @@ function Rider() {
     {trip ? <View style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
-      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status} id={trip.id} phase={trip.status}/>}
+      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
+      {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
+      {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&
@@ -179,6 +182,7 @@ function Rider() {
       <Text style={styles.heading}>{quote.pickup} → {quote.dropoff}</Text>
       {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
       {quote.durationSeconds!=null && <Text style={styles.muted}>Estimated travel time · {Math.ceil(quote.durationSeconds/60)} min</Text>}
+      {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
       <Text style={styles.body}>{fare(quote.fareMinor)} · Cash at drop-off</Text>
       <Text style={styles.muted}>Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</Text>
       {later && quote.schedule ? <SchedulePicker window={quote.schedule} disabled={busy || stale}
@@ -193,7 +197,7 @@ function Rider() {
       </>}
     </View> : area?.center ? <>
       <PinMap key={area.id} area={{...area,center:area.center}} disabled={busy || stale}
-        quote={(pickup,dropoff)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff})))} />
+        quote={(pickup,dropoff,stops)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff,stops})))} />
       <Button secondary label="Back to routes" disabled={busy} onPress={()=>{setAreaId(undefined);setError('');}} />
     </> : <>
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{

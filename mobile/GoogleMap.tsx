@@ -3,8 +3,8 @@ import { Platform, View, Text } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,choose,follow=false}: {
-  center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
+export function GoogleMap({center,pickup,dropoff,driver,stops=[],choose,follow=false}: {
+  stops?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
   choose?:(point:LatLng)=>void; follow?:boolean;
 }) {
   const map=useRef<MapView>(null);
@@ -18,6 +18,7 @@ export function GoogleMap({center,pickup,dropoff,driver,choose,follow=false}: {
       onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
       mapType="standard" accessibilityLabel="Google Maps">
       {pickup && <Marker coordinate={pickup} title="Pickup" pinColor="#104b41"/>}
+      {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor="#db9e19"/>)}
       {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor="#af4e18"/>}
       {driver && <Marker coordinate={driver} title="Driver" pinColor="#ffbc36"/>}
     </MapView>

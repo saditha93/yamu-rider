@@ -55,10 +55,12 @@ function documentFor(center: Point) {
 }
 
 export function PinMap({ area, disabled, quote }: {
-  area: Area & { center: Point }; disabled: boolean; quote: (pickup: Point, dropoff: Point) => void;
+  area: Area & { center: Point }; disabled: boolean; quote: (pickup: Point, dropoff: Point, stops:Point[]) => void;
 }) {
   const ref = useRef<WebView>(null);
   const [active, select] = useState<keyof Stops>('pickup');
+  const [stops,setStops]=useState<Point[]>([]);
+  const [addingStop,setAddingStop]=useState(false);
   const [pins, setPins] = useState<Stops>({});
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
@@ -81,6 +83,7 @@ export function PinMap({ area, disabled, quote }: {
     ref.current?.injectJavaScript('window.renderPins?.(' + JSON.stringify(next) + ',' + JSON.stringify(focus) + ');true;');
   }
   function place(point: Point, gps = false) {
+    if(addingStop && !gps){setStops(old=>old.length<3?[...old,point]:old);setAddingStop(false);return;}
     const key = gps ? 'pickup' : active;
     const next = { ...pins, [key]: point };
     setPins(next);
@@ -100,13 +103,13 @@ export function PinMap({ area, disabled, quote }: {
     finally { setLocating(false); }
   }
   return <View style={{gap:10}}>
-    <Text style={styles.muted}>Tap the map to set your {active === 'pickup' ? 'pickup' : 'drop-off'}. Both pins must be within {area.radiusKm} km of {area.pickup}.</Text>
+    <Text style={styles.muted}>Tap the map to set your {addingStop?'intermediate stop':active === 'pickup' ? 'pickup' : 'drop-off'}. Both pins must be within {area.radiusKm} km of {area.pickup}.</Text>
     {googleMapsEnabled && <>
       <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Search an address in Sri Lanka" maxLength={160} editable={!searching && !disabled}/>
       <Button secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
       {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude});setResults([]);setAddress('');}}/>)}
     </>}
-    {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff}
+    {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops}
       choose={point=>{if(!disabled && !locating) place(point);}}/> : <View style={{height:275, borderRadius:16, overflow:'hidden'}}>
       <WebView ref={ref} source={source} originWhitelist={['*']} javaScriptCanOpenWindowsAutomatically={false}
         onShouldStartLoadWithRequest={e => e.url === 'https://yamu.taxi/' || e.url === 'about:blank'}
@@ -137,8 +140,10 @@ export function PinMap({ area, disabled, quote }: {
         setError('');
         select(key === 'pickup' ? 'dropoff' : 'pickup');
       }} />
+    {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · {line(p)}</Text><Button secondary label={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>setStops(old=>old.filter((_,j)=>i!==j))}/></View>)}
+    <Button secondary label={addingStop?'Tap map to place stop':'Add intermediate stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>setAddingStop(true)}/>
     <Button label="Get map fare" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
-      onPress={()=>quote(pins.pickup!,pins.dropoff!)} />
+      onPress={()=>quote(pins.pickup!,pins.dropoff!,stops)} />
   </View>;
 }
 
