@@ -1,3 +1,4 @@
+import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
 import {TrafficEta} from './TrafficEta';
 import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } from './Schedules';
@@ -165,6 +166,7 @@ function Rider() {
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
+      {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
       {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&
