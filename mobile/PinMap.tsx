@@ -1,3 +1,4 @@
+import {Icon} from './Design';
 import { GoogleMap, googleMapsEnabled } from './GoogleMap';
 import { request } from './client';
 import { Places } from './Places';
@@ -105,10 +106,10 @@ export function PinMap({ area, disabled, quote }: {
     finally { setLocating(false); }
   }
   return <View style={{gap:10}}>
-    <Text style={styles.muted}>Tap the map to set your {addingStop?'intermediate stop':active === 'pickup' ? 'pickup' : 'drop-off'}. Both pins must be within {area.radiusKm} km of {area.pickup}.</Text>
+    <View style={{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#e3f0ea",padding:12,borderRadius:14}}><Icon name="pin" size={30}/><View style={{flex:1}}><Text style={styles.heading}>{addingStop?"Add a stop":active==="pickup"?"1. Choose pick up":"2. Choose destination"}</Text><Text style={styles.muted}>Tap the map or search for a place.</Text></View></View>
     {googleMapsEnabled && <>
       <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Search an address in Sri Lanka" maxLength={160} editable={!searching && !disabled}/>
-      <Button secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
+      <Button icon="search" secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
       {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude},false,result.label);setResults([]);setAddress('');}}/>)}
     </>}
     {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops}
@@ -130,10 +131,10 @@ export function PinMap({ area, disabled, quote }: {
     {failed && <Text style={styles.error}>Map unavailable. Check your connection or choose a preset route.</Text>}
     {(['pickup','dropoff'] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===active}}
       disabled={disabled || locating} onPress={()=>select(key)} style={{padding:12,borderRadius:12,backgroundColor:key===active?'#ffe1a2':'white'}}>
-      <Text style={[styles.body,{fontWeight:'700'}]}>{key==='pickup'?'A   Pickup':'B   Drop-off'}  ·  {pins[key]?line(pins[key]):'Tap to choose'}</Text>
+      <View style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name={key==='pickup'?'pin':'route'} size={28}/><View style={{flex:1}}><Text style={[styles.body,{fontWeight:'700'}]}>{key==='pickup'?'Pick up':'Destination'}</Text><Text style={styles.muted}>{pins[key]?(labels[key+'Label' as keyof typeof labels]??line(pins[key])):'Tap to choose'}</Text></View>{pins[key]&&<Icon name='check'/>}</View>
     </Pressable>)}
     {!!error && <Text style={styles.error}>{error}</Text>}
-    <Button secondary label={locating?'Finding you…':'Use my GPS for pickup'} disabled={disabled || locating} onPress={()=>void locate()} />
+    <Button icon="location" secondary label={locating?'Finding you…':'Use my GPS for pickup'} disabled={disabled || locating} onPress={()=>void locate()} />
     <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled || locating}
       choose={(point,key) => {
         const next = { ...pins, [key]:point };
@@ -144,8 +145,8 @@ export function PinMap({ area, disabled, quote }: {
         select(key === 'pickup' ? 'dropoff' : 'pickup');
       }} />
     {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · {line(p)}</Text><Button secondary label={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>setStops(old=>old.filter((_,j)=>i!==j))}/></View>)}
-    <Button secondary label={addingStop?'Tap map to place stop':'Add intermediate stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>setAddingStop(true)}/>
-    <Button label="Get map fare" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
+    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':'Add intermediate stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>setAddingStop(true)}/>
+    <Button icon="wallet" label="See price" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
       onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)} />
   </View>;
 }

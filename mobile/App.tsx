@@ -1,4 +1,4 @@
-import {Reveal,RouteSummary,Tile} from './Design';
+import {Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
@@ -42,7 +42,7 @@ function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> 
   return <>
     <DriverMap point={point} />
     <Text style={styles.muted}>Driver position at {new Date(captured).toLocaleTimeString()}</Text>
-    <Button secondary label="View driver in Google Maps" onPress={openMap} />
+    <Button icon="navigation" secondary label="View driver on map" onPress={openMap} />
     {!!error && <Text style={styles.error}>{error}</Text>}
   </>;
 }
@@ -91,7 +91,7 @@ function SearchTimer({ trip }: { trip: Trip }) {
 
 function CancelRide({ disabled, cancel }: { disabled: boolean; cancel: (reason: string) => void }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <Button secondary disabled={disabled} label="Cancel ride" onPress={() => setOpen(true)} />;
+  if (!open) return <Button icon="close" secondary disabled={disabled} label="Cancel ride" onPress={() => setOpen(true)} />;
   return <View style={{ gap: 9 }}>
     <Text style={styles.heading}>Why are you cancelling?</Text>
     <Text style={styles.muted}>Choose a reason to cancel this ride.</Text>
@@ -158,7 +158,7 @@ function Rider() {
     finally { pending.current = false; setBusy(false); }
   }
   return <>
-    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Where to?'}</Text></Reveal>
+    <Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Book a ride'}</Text></Reveal>
     <Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -177,12 +177,12 @@ function Rider() {
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={"driver-position:"+trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
-      {trip.status === 'requested' && <SearchTimer trip={trip} />}
+      {trip.status === 'requested' && <><StatusIllustration kind="car" title="Finding your taxi" subtitle="Looking for a nearby driver" animate={!stale}/><SearchTimer trip={trip}/></>}
       {trip.status === 'cancelled' && !!trip.cancellationReason && <Text style={styles.body}>{trip.cancellationReason === 'No driver available'
         ? 'No driver accepted in time. You can try again.' : 'Reason · ' + trip.cancellationReason}</Text>}
       {['requested','assigned','arrived'].includes(trip.status) && <CancelRide key={trip.id + trip.status}
         disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
-      {['completed','cancelled'].includes(trip.status) && <Button label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
+      {['completed','cancelled'].includes(trip.status) && <Button icon="car" label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
       {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
@@ -196,8 +196,8 @@ function Rider() {
           const result = await request<Reservation[]>('schedules',{quoteId:quote.id,pickupAt});
           setItems(result); setQuote(undefined); setLater(false); setAreaId(undefined);
         })}/> : <>
-      {quote.schedule && <Button secondary label="Schedule for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
-      <Button label={busy ? 'Requesting…' : 'Request taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
+      {quote.schedule && <Button icon="clock" secondary label="Book for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
+      <Button icon="car" label={busy ? 'Requesting…' : 'Book taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
       <Button secondary label="Choose another route" disabled={busy} onPress={() => {setQuote(undefined);setError('');}} />
       </>}
     </View> : area?.center ? <>
@@ -208,11 +208,11 @@ function Rider() {
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
         setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
       })}/>
-      {routes.filter(item=>item.center).map(item=><Tile key={item.id} icon="pin" title={routes.filter(r=>r.center).length===1?'Where are you going?':'Map near '+item.pickup} subtitle="Choose pickup and destination"
+      {routes.filter(item=>item.center).map(item=><Tile key={item.id} icon="pin" title={routes.filter(r=>r.center).length===1?'Where are you going?':'Map near '+item.pickup} subtitle="Tap to choose where to start and go"
         disabled={busy || stale} onPress={()=>{setAreaId(item.id); setError('');}} />)}
       <Text style={styles.heading}>{!loaded ? 'Finding available rides…' : routes.length ? 'Available routes' : 'No rides available right now'}</Text>
       {routes.map(route => <View key={route.id} style={styles.card}><RouteSummary pickup={route.pickup} dropoff={route.dropoff}/>
-        <Button disabled={busy || stale} label="See fare" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
+        <Button icon="wallet" disabled={busy || stale} label="See price" onPress={() => void action(async () => setQuote(await request<Quote>('quotes', { routeId: route.id })))} />
       </View>)}
       <RideHistory />
     </>}

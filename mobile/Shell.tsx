@@ -1,4 +1,4 @@
-import {Icon,Reveal} from './Design';
+import {Icon,Reveal,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -20,21 +20,21 @@ export const styles = StyleSheet.create({
   body: { fontSize: 16, color: colors.ink },
   muted: { fontSize: 15, color: colors.muted },
   error: { fontSize: 15, color: '#752e27' },
-  input: { minHeight: 48, borderWidth: 1, borderColor: '#9bac9e', paddingHorizontal: 14, borderRadius: 11, fontSize: 16, color: colors.ink, backgroundColor: 'white' },
+  input: { minHeight: 56, borderWidth: 1, borderColor: '#9bac9e', paddingHorizontal: 14, borderRadius: 11, fontSize: 16, color: colors.ink, backgroundColor: 'white' },
   passwordRow: { position: 'relative' },
   passwordInput: { paddingRight: 54 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 50, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center' },
+  button: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 15, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:10 },
   secondary: { backgroundColor: '#e8f0ed' },
   disabled: { opacity: .5 },
-  buttonText: { fontWeight: '700', color: colors.ink, fontSize: 15 },
+  buttonText: { fontWeight: '700', color: colors.ink, fontSize: 18, textAlign:'center',flexShrink:1 },
   pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontWeight: '800' },
 });
 
-export function Button({ label, onPress, disabled, secondary }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled}
-    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {opacity:.78,transform:[{scale:.99}]}]} onPress={onPress}>
-    <Text style={styles.buttonText}>{label}</Text>
+export function Button({ label, onPress, disabled, secondary, icon }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean; icon?:IconName }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled}} disabled={disabled}
+    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {opacity:.78}]} onPress={onPress}>
+    {icon&&<Icon name={icon} size={26}/>}<Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
 }
 
@@ -45,7 +45,7 @@ const receiptTime = new Intl.DateTimeFormat('en-LK', {
 export function CashReceipt({ trip }: { trip: Trip }) {
   if (!trip.cashRecordedAt) return <Text style={styles.error}>No cash receipt recorded.</Text>;
   return <View style={receiptStyles.panel}>
-    <Text style={styles.heading}>Cash received · {fare(trip.fareMinor)}</Text>
+    <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>Cash received · {fare(trip.fareMinor)}</Text></View>
     <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
     <Text selectable style={styles.muted}>Receipt #{trip.id.slice(0, 12).toUpperCase()}</Text>
   </View>;
@@ -81,7 +81,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={()=>setAccount(true)} style={{padding:10,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
+    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
