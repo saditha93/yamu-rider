@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Text,View} from 'react-native';
+import {Modal,ScrollView,Text,View} from 'react-native';
 import {GoogleMap,googleMapsEnabled} from './GoogleMap';
 import {Button,styles} from './Shell';
 import {request,fare,type Trip} from './client';
@@ -35,7 +35,8 @@ export function RouteEditor({trip,disabled,applied}:{trip:Trip;disabled:boolean;
     finally{setBusy(false);}
   }
   if(!open)return <Button secondary label="Change destination or stops" disabled={disabled} onPress={begin}/>;
-  return <View style={{gap:8}}>
+  return <Modal visible={open} animationType="slide" onRequestClose={()=>{if(!busy)setOpen(false);}}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:56,gap:12,backgroundColor:"#f7f5ed",flexGrow:1}}>
     <Text style={styles.heading}>Edit route</Text>
     <Text style={styles.muted}>Tap the map for the new destination. To add a stop, select Add stop first. Completed stops remain in the fare. The revised total uses the full planned route from pickup.</Text>
     <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={destination} stops={stops}
@@ -51,5 +52,6 @@ export function RouteEditor({trip,disabled,applied}:{trip:Trip;disabled:boolean;
     {!!error && <Text style={styles.error}>{error}</Text>}
     <Button label="Calculate revised fare" disabled={busy||disabled||!destination||adding||version!==trip.version} onPress={()=>void update(false)}/>
     <Button secondary label="Close route editor" disabled={busy} onPress={()=>setOpen(false)}/>
-  </View>;
+    </ScrollView>
+  </Modal>;
 }
