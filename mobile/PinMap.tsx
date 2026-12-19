@@ -1,9 +1,9 @@
-import {Icon} from './Design';
+import {Icon,Reveal} from './Design';
 import { GoogleMap, googleMapsEnabled } from './GoogleMap';
 import { request } from './client';
 import { Places } from './Places';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { Keyboard, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import WebView from 'react-native-webview';
 import * as Location from 'expo-location';
 import leaflet from './leaflet.generated.json';
@@ -55,99 +55,119 @@ function documentFor(center: Point) {
   </script></body></html>`;
 }
 
-export function PinMap({ area, disabled, quote }: {
-  area: Area & { center: Point }; disabled: boolean; quote: (pickup: Point, dropoff: Point, stops:Point[],labels:{pickupLabel?:string;dropoffLabel?:string}) => void;
-}) {
-  const ref = useRef<WebView>(null);
-  const [active, select] = useState<keyof Stops>('pickup');
-  const [stops,setStops]=useState<Point[]>([]);
+export type RideDraft={pins:Stops;stops:Point[];labels:{pickupLabel?:string;dropoffLabel?:string}};
+type Suggestion=Point & {label:string};
+const emptyDraft:RideDraft={pins:{},stops:[],labels:{}};
+function km(a:Point,b:Point){const rad=Math.PI/180;const dLat=(a.latitude-b.latitude)*rad;const dLon=(a.longitude-b.longitude)*rad;const h=Math.sin(dLat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,h)));}
+
+export function PinMap({area,disabled,quote,initial,onDraft}: {
+  area:Area & {center:Point};disabled:boolean;initial?:RideDraft;onDraft:(draft:RideDraft)=>void;
+  quote:(pickup:Point,dropoff:Point,stops:Point[],labels:RideDraft['labels'])=>void;
+}){
+  const ref=useRef<WebView>(null);
+  const [active,select]=useState<keyof Stops>(initial?.pins.dropoff&&!initial.pins.pickup?'pickup':'dropoff');
+  const [draft,setDraft]=useState<RideDraft>(initial??emptyDraft);
+  const {pins,stops,labels}=draft;
   const [addingStop,setAddingStop]=useState(false);
-  const [pins, setPins] = useState<Stops>({});
-  const [labels,setLabels]=useState<{pickupLabel?:string;dropoffLabel?:string}>({});
-  const [locating, setLocating] = useState(false);
-  const [error, setError] = useState('');
-  const [failed, setFailed] = useState(false);
-  const [address,setAddress] = useState('');
-  const [results,setResults] = useState<(Point & {label:string})[]>([]);
-  const [searching,setSearching] = useState(false);
-  async function search() {
-    setSearching(true); setResults([]); setError('');
-    try {
-      const found=await request<(Point & {label:string})[]>('map-address',{address:address.trim()});
-      setResults(found);
-      if(!found.length)setError('No address found. Try another name.');
-    } catch(e) {setError(e instanceof Error?e.message:'Address search unavailable.');}
-    finally {setSearching(false);}
+  const [locating,setLocating]=useState(false);
+  const [error,setError]=useState('');
+  const [failed,setFailed]=useState(false);
+  const [query,setQuery]=useState('');
+  const [editing,setEditing]=useState(false);
+  const [saved,setSaved]=useState<Suggestion[]>([]);
+  const [remote,setRemote]=useState<Suggestion[]>([]);
+  const [searching,setSearching]=useState(false);
+  const [searchError,setSearchError]=useState('');
+  const [focus,setFocus]=useState<Point>();
+  const input=useRef<TextInput>(null);
+  const remaining=useRef(12);
+  const mounted=useRef(true);
+  const touchedPickup=useRef(!!initial?.pins.pickup);
+  const draftRef=useRef(draft);draftRef.current=draft;
+  function commit(next:RideDraft){draftRef.current=next;setDraft(next);onDraft(next);}
+  const source=useMemo(()=>({html:documentFor(area.center),baseUrl:'https://yamu.taxi/'}),[area.center.latitude,area.center.longitude]);
+  function draw(next:Stops,focusKey=''){ref.current?.injectJavaScript('window.renderPins?.('+JSON.stringify(next)+','+JSON.stringify(focusKey)+');true;');}
+  function inside(point:Point){return km(area.center,point)<=(area.radiusKm??20);}
+  function place(point:Point,key:keyof Stops| 'stop',label?:string,pan=false){
+    if(!inside(point)){setError('Choose a place inside the service area.');return;}
+    const previous=draftRef.current;
+    if(key==='stop'){
+      if(previous.stops.length<3)commit({...previous,stops:[...previous.stops,point]});
+      setAddingStop(false);
+    }else{
+      if(key==='pickup')touchedPickup.current=true;
+      const next={...previous,pins:{...previous.pins,[key]:point},labels:{...previous.labels,[key+'Label']:label}};
+      commit(next);draw(next.pins,pan?key:'');if(pan)setFocus(point);
+      select(key==='pickup'?'dropoff':next.pins.pickup?'dropoff':'pickup');
+    }
+    setEditing(false);setQuery('');setRemote([]);setSearchError('');setError('');Keyboard.dismiss();
   }
-  const source = useMemo(() => ({ html: documentFor(area.center), baseUrl: 'https://yamu.taxi/' }),
-    [area.center.latitude, area.center.longitude]);
-  function draw(next: Stops, focus = '') {
-    ref.current?.injectJavaScript('window.renderPins?.(' + JSON.stringify(next) + ',' + JSON.stringify(focus) + ');true;');
+  useEffect(()=>{
+    mounted.current=true;const ctrl=new AbortController();
+    request<{enabled:boolean;saved:(Point&{label:string|null})[];recent:(Point&{label:string|null})[]}>('places/'+area.id,undefined,ctrl.signal).then(value=>{
+      if(ctrl.signal.aborted||!value.enabled)return;
+      setSaved([...value.saved,...value.recent].filter(p=>inside(p)).map(p=>({...p,label:p.label??'Recent destination'})));
+    }).catch(()=>{});
+    if(!initial?.pins.pickup)void Location.getForegroundPermissionsAsync().then(async permission=>{
+      if(!permission.granted||!mounted.current||touchedPickup.current)return;
+      const fix=await Location.getLastKnownPositionAsync({maxAge:30000,requiredAccuracy:100});
+      if(fix&&mounted.current&&!touchedPickup.current&&inside(fix.coords)){
+        const point={latitude:fix.coords.latitude,longitude:fix.coords.longitude};const previous=draftRef.current;
+        commit({...previous,pins:{...previous.pins,pickup:point},labels:{...previous.labels,pickupLabel:'Current location'}});setFocus(point);draw({...previous.pins,pickup:point},'pickup');
+      }
+    }).catch(()=>{});
+    return()=>{mounted.current=false;ctrl.abort();};
+  },[area.id]);
+  useEffect(()=>{
+    setRemote([]);setSearchError('');setSearching(false);
+    const text=query.trim();if(!editing||disabled||!googleMapsEnabled||text.length<3)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      if(remaining.current<=0){setSearchError('Search limit reached. Choose a saved place or map pin.');return;}
+      remaining.current--;setSearching(true);
+      try{const results=await request<Suggestion[]>('map-address',{address:text,routeId:area.id},controller.signal);if(!controller.signal.aborted)setRemote(results);}
+      catch(e){if(!controller.signal.aborted)setSearchError(e instanceof Error?e.message:'Search unavailable. Choose on map.');}
+      finally{if(!controller.signal.aborted)setSearching(false);}
+    },750);
+    return()=>{clearTimeout(timer);controller.abort();};
+  },[query,editing,disabled,area.id]);
+  async function locate(){
+    setLocating(true);setError('');touchedPickup.current=true;
+    try{const access=await Location.requestForegroundPermissionsAsync();if(!access.granted){setError('Location access is off. Choose pickup on the map.');return;}
+      const fix=await currentPosition();if(fix.coords.accuracy==null||fix.coords.accuracy>100)throw Error();
+      if(mounted.current)place({latitude:fix.coords.latitude,longitude:fix.coords.longitude},'pickup','Current location',true);
+    }catch{if(mounted.current)setError('GPS unavailable. Choose pickup on the map.');}
+    finally{if(mounted.current)setLocating(false);}
   }
-  function place(point: Point, gps = false, label?:string) {
-    if(addingStop && !gps){setStops(old=>old.length<3?[...old,point]:old);setAddingStop(false);return;}
-    const key = gps ? 'pickup' : active;
-    const next = { ...pins, [key]: point };
-    setPins(next);
-    setLabels(old=>({...old,[key+"Label"]:label}));
-    draw(next, gps ? key : '');
-    setError('');
-    if (key === 'pickup') select('dropoff');
-  }
-  async function locate() {
-    setLocating(true);
-    try {
-      const access = await Location.requestForegroundPermissionsAsync();
-      if (!access.granted) { setError('Location access is off. Tap the map to set pickup.'); return; }
-      const fix = await currentPosition();
-      if (fix.coords.accuracy == null || fix.coords.accuracy > 100) throw Error();
-      place({ latitude: fix.coords.latitude, longitude: fix.coords.longitude }, true);
-    } catch { setError('GPS unavailable. Tap the map to set pickup.'); }
-    finally { setLocating(false); }
-  }
-  return <View style={{gap:10}}>
-    <View style={{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#e3f0ea",padding:12,borderRadius:14}}><Icon name="pin" size={30}/><View style={{flex:1}}><Text style={styles.heading}>{addingStop?"Add a stop":active==="pickup"?"1. Choose pick up":"2. Choose destination"}</Text><Text style={styles.muted}>Tap the map or search for a place.</Text></View></View>
-    {googleMapsEnabled && <>
-      <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Search an address in Sri Lanka" maxLength={160} editable={!searching && !disabled}/>
-      <Button icon="search" secondary label={searching?'Searching…':'Search address'} disabled={searching || disabled || address.trim().length<3} onPress={()=>void search()}/>
-      {results.map(result=><Button key={result.label+result.latitude} secondary label={result.label} disabled={disabled} onPress={()=>{place({latitude:result.latitude,longitude:result.longitude},false,result.label);setResults([]);setAddress('');}}/>)}
-    </>}
-    {googleMapsEnabled ? <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops}
-      choose={point=>{if(!disabled && !locating) place(point);}}/> : <View style={{height:275, borderRadius:16, overflow:'hidden'}}>
-      <WebView ref={ref} source={source} originWhitelist={['*']} javaScriptCanOpenWindowsAutomatically={false}
-        onShouldStartLoadWithRequest={e => e.url === 'https://yamu.taxi/' || e.url === 'about:blank'}
-        applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi)" cacheEnabled
-        allowFileAccess={false} mixedContentMode="never" onError={()=>setFailed(true)}
-        onLoadEnd={()=>draw(pins)} onMessage={e=>{
-          try {
-            const p = JSON.parse(e.nativeEvent.data);
-            if (p.loaded || p.error) { setFailed(!!p.error); return; }
-            if (!locating && !disabled && Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
-              place({latitude:+p.latitude.toFixed(5),longitude:+p.longitude.toFixed(5)});
-          } catch { setError('Please select the pin again.'); }
-        }} />
-      <Attribution onError={()=>setError('Could not open attribution.')} />
-    </View>}
-    {failed && <Text style={styles.error}>Map unavailable. Check your connection or choose a preset route.</Text>}
-    {(['pickup','dropoff'] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===active}}
-      disabled={disabled || locating} onPress={()=>select(key)} style={{padding:12,borderRadius:12,backgroundColor:key===active?'#ffe1a2':'white'}}>
-      <View style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name={key==='pickup'?'pin':'route'} size={28}/><View style={{flex:1}}><Text style={[styles.body,{fontWeight:'700'}]}>{key==='pickup'?'Pick up':'Destination'}</Text><Text style={styles.muted}>{pins[key]?(labels[key+'Label' as keyof typeof labels]??line(pins[key])):'Tap to choose'}</Text></View>{pins[key]&&<Icon name='check'/>}</View>
-    </Pressable>)}
-    {!!error && <Text style={styles.error}>{error}</Text>}
-    <Button icon="location" secondary label={locating?'Finding you…':'Use my GPS for pickup'} disabled={disabled || locating} onPress={()=>void locate()} />
-    <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled || locating}
-      choose={(point,key) => {
-        const next = { ...pins, [key]:point };
-        setPins(next);
-        setLabels(old=>({...old,[key+"Label"]:undefined}));
-        draw(next,key);
-        setError('');
-        select(key === 'pickup' ? 'dropoff' : 'pickup');
-      }} />
-    {stops.map((p,i)=><View key={i}><Text style={styles.body}>Stop {i+1} · {line(p)}</Text><Button secondary label={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>setStops(old=>old.filter((_,j)=>i!==j))}/></View>)}
-    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':'Add intermediate stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>setAddingStop(true)}/>
-    <Button icon="wallet" label="See price" disabled={disabled || locating || failed || !pins.pickup || !pins.dropoff}
-      onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)} />
+  function startEdit(key:keyof Stops){select(key);setAddingStop(false);setQuery('');setEditing(true);setRemote([]);setSearchError('');}
+  const local=saved.filter(p=>!query.trim()||p.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0,4);
+  const suggestions=[...local,...remote.filter(p=>!local.some(s=>km(p,s)<.025))].slice(0,6);
+  function chooseMap(point:Point){if(!disabled&&!locating)place(point,addingStop?'stop':active);}
+  return <View style={{gap:12}}>
+    <View style={styles.card}>
+      {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:42,height:42,borderRadius:14,backgroundColor:key==='pickup'?'#e4f2eb':'#fff0ce',alignItems:'center',justifyContent:'center'}}><Icon name={key==='pickup'?'pin':'route'} size={25}/></View>
+        <View style={{flex:1}}><Text style={{fontSize:13,fontWeight:'700',color:'#526b62'}}>{key==='pickup'?'PICKUP':'DESTINATION'}</Text>
+          {editing&&active===key?<TextInput ref={input} autoFocus accessibilityLabel={key==='pickup'?'Search pickup':'Search destination'} value={query} onChangeText={setQuery} placeholder={key==='pickup'?'Enter pickup location':'Where are you going?'} placeholderTextColor="#657873" maxLength={160} editable={!disabled} style={[styles.input,{borderWidth:0,paddingHorizontal:0,minHeight:42,fontWeight:'600'}]}/>:<Pressable accessibilityRole="button" accessibilityLabel={key==='pickup'?'Choose pickup':'Choose destination'} disabled={disabled||locating} onPress={()=>startEdit(key)} style={{minHeight:42,justifyContent:'center'}}><Text style={[styles.body,{fontWeight:'700',fontSize:18}]}>{pins[key]?(labels[key+'Label' as keyof typeof labels]??'Selected on map'):key==='pickup'?'Select pickup':'Where are you going?'}</Text></Pressable>}
+        </View>{editing&&active===key?<Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}} style={{padding:10}}><Icon name="close"/></Pressable>:<Icon name={pins[key]?'check':'search'}/>}</View>)}
+      <Button secondary icon="location" label={locating?'Finding your location…':'Use current location'} disabled={disabled||locating} onPress={()=>void locate()}/>
+    </View>
+    {editing&&<Reveal><View style={styles.card}>
+      <Text style={styles.heading}>{query.trim()?'Nearby suggestions':'Saved & recent places'}</Text>
+      {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled} onPress={()=>place(p,active,p.label,true)} style={{minHeight:54,flexDirection:'row',gap:12,alignItems:'center',borderBottomWidth:1,borderBottomColor:'#e4ece7',paddingVertical:7}}><Icon name="pin"/><Text style={[styles.body,{flex:1}]}>{p.label}</Text><Icon name="arrow" size={19}/></Pressable>)}
+      {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding places nearby…</Text>}
+      {!searching&&!suggestions.length&&<Text style={styles.muted}>{query.trim().length<3?'Type at least 3 letters or choose a map pin.':'No nearby matches. Try another name or the map.'}</Text>}
+      {!!searchError&&<Text accessibilityRole="alert" style={styles.error}>{searchError}</Text>}
+      {remote.length>0&&<Text style={styles.muted}>Google Maps</Text>}
+      <Button icon="pin" secondary label="Choose on map" onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/>
+    </View></Reveal>}
+    <Text style={styles.heading}>{addingStop?'Choose a stop':!pins.pickup?'Choose pickup on the map':!pins.dropoff?'Choose destination on the map':'Your ride locations'}</Text>
+    {googleMapsEnabled?<GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} focus={focus} height={320} choose={chooseMap}/>:<View style={{height:320,borderRadius:16,overflow:'hidden'}}><WebView ref={ref} source={source} originWhitelist={['*']} javaScriptCanOpenWindowsAutomatically={false} onShouldStartLoadWithRequest={e=>e.url==='https://yamu.taxi/'||e.url==='about:blank'} applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi/)" cacheEnabled allowFileAccess={false} mixedContentMode="never" onError={()=>setFailed(true)} onLoadEnd={()=>draw(pins)} onMessage={e=>{try{const point=JSON.parse(e.nativeEvent.data);if(point.loaded||point.error){setFailed(!!point.error);return;}if(Number.isFinite(point.latitude)&&Number.isFinite(point.longitude))chooseMap({latitude:point.latitude,longitude:point.longitude});}catch{setError('Select the map pin again.');}}}/><Attribution onError={()=>setError('Could not open attribution.')}/></View>}
+    {failed&&<Text style={styles.error}>Map unavailable. Try selecting a saved place.</Text>}
+    {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><Text style={[styles.body,{flex:1}]}>Stop {i+1}</Text><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
+    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':'Add stop'} disabled={disabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
+    <Button icon="wallet" label="See price" disabled={disabled||locating||addingStop||editing||!pins.pickup||!pins.dropoff} onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)}/>
+    <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key)=>place(point,key,undefined,true)}/>
   </View>;
 }
 
