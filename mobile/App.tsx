@@ -1,3 +1,4 @@
+import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
 import {TrafficEta} from './TrafficEta';
@@ -157,6 +158,7 @@ function Rider() {
   }
   return <>
     <Text accessibilityRole="header" style={styles.title}>{trip ? statusLabel[trip.status] : 'Where to?'}</Text>
+    <Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>

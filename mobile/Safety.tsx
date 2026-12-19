@@ -1,0 +1,55 @@
+import {useEffect,useRef,useState} from 'react';
+import {Alert,AppState,Linking,Modal,Platform,ScrollView,Text,TextInput,View} from 'react-native';
+import * as Location from 'expo-location';
+import {Button,styles} from './Shell';
+import {request} from './client';
+import {currentPosition} from './position';
+
+type Contact={id:string;name:string;phone:string};
+type Incident={id:string;category:string;createdAt:string;acknowledgedAt?:string;resolvedAt?:string;resolution?:string};
+const categories=['Unsafe situation','Medical emergency','Accident','Other'] as const;
+const staging=process.env.EXPO_PUBLIC_API_URL==='https://api-staging.yamu.taxi';
+const shareSite=staging?'https://downloads.yamu.taxi/share':'https://yamu.taxi/share';
+export function Safety({tripId}:{tripId?:string}){
+  const [open,setOpen]=useState(false);
+  const [contacts,setContacts]=useState<Contact[]>([]);
+  const [incident,setIncident]=useState<Incident|null>(null);
+  const [name,setName]=useState('');
+  const [phone,setPhone]=useState('');
+  const [edit,setEdit]=useState<string>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const pending=useRef(false);
+  const requestId=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    if(!open)return;
+    let current=true;
+    async function refresh(){try{const [list,status]=await Promise.all([request<Contact[]>('safety/contacts'),request<{incident:Incident|null}>('safety/incident')]);if(current&&!pending.current){setContacts(list);setIncident(status.incident);}}catch{if(current)setError('Could not refresh safety information. Emergency calling remains available.');}}
+    void refresh();const timer=setInterval(()=>void refresh(),5000);const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh();});
+    return()=>{current=false;clearInterval(timer);sub.remove();};
+  },[open]);
+  async function run(work:()=>Promise<void>){if(pending.current)return;pending.current=true;setBusy(true);setError('');try{await work();}catch(e){setError(e instanceof Error?e.message:'Unable to complete request. Try again.');}finally{pending.current=false;setBusy(false);}}
+  function dial(number:string,emergency=false){if(staging&&emergency){Alert.alert('Staging test','Emergency dialing is disabled in the staging build. The live app opens the phone dialer.');return;}void Linking.openURL('tel:'+number).catch(()=>setError('Could not open the phone dialer. Dial '+number+' directly.'));}
+  function save(){const normalized=phone.replace(/[\s()-]/g,'').replace(/^0(?=\d{9}$)/,'+94');void run(async()=>{setContacts(await request<Contact[]>('safety/contacts',{action:'save',id:edit,name,phone:normalized}));setName('');setPhone('');setEdit(undefined);});}
+  function report(category:typeof categories[number]){Alert.alert(staging?'Send test SOS?':'Send SOS to Yamu?', 'This creates an incident for dispatch to review. If you need emergency services, call them directly.',[{text:'Cancel',style:'cancel'},{text:'Send SOS',style:'destructive',onPress:()=>void run(async()=>{
+    requestId.current??=String(Date.now())+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+    let location;
+    try{const permission=await Location.getForegroundPermissionsAsync();if(permission.granted){const last=await Location.getLastKnownPositionAsync({maxAge:30000});if(last)location={latitude:last.coords.latitude,longitude:last.coords.longitude,capturedAt:last.timestamp};else{const fix=await Promise.race([currentPosition(),new Promise<undefined>(resolve=>setTimeout(()=>resolve(undefined),2000))]);if(fix)location={latitude:fix.coords.latitude,longitude:fix.coords.longitude,capturedAt:fix.timestamp};}}}catch{}
+    setIncident(await request<Incident>('safety/incident',{requestId:requestId.current,category,location}));requestId.current=undefined;
+  })}]);}
+  function message(contact:Contact){void run(async()=>{let body='Please check on me. I may need assistance on Yamu.';if(tripId){const share=await request<{token:string}>('trips/'+tripId+'/sharing',{action:'create'});body+=' Follow my ride: '+shareSite+'#'+share.token;}const separator=Platform.OS==='ios'?'&':'?';await Linking.openURL('sms:'+contact.phone+separator+'body='+encodeURIComponent(body));});}
+  return <><View style={{backgroundColor:'#fbe9e5',borderRadius:12,padding:6}}><Button secondary label="SOS · Safety & trusted contacts" onPress={()=>setOpen(true)}/></View>
+    <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:22,paddingTop:55,gap:12,backgroundColor:'#f7f5ed',flexGrow:1}}>
+      <Text style={styles.title}>Safety center</Text>
+      {staging&&<Text style={styles.muted}>Staging · SOS incidents are test records.</Text>}
+      <Text style={styles.body}>For immediate danger, contact emergency services directly. Yamu dispatch availability is subject to staffing.</Text>
+      <Button label="Police · 119" onPress={()=>dial('119',true)}/><Button label="Ambulance · 1990" onPress={()=>dial('1990',true)}/>
+      <Text style={styles.heading}>Alert Yamu dispatch</Text>
+      {incident&&!incident.resolvedAt?<View style={styles.card}><Text style={styles.heading}>{incident.acknowledgedAt?'Dispatch acknowledged':'SOS recorded · awaiting acknowledgment'}</Text><Text style={styles.body}>{incident.category} · #{incident.id.slice(0,8)}</Text></View>:<>{incident?.resolvedAt&&<Text style={styles.body}>Previous SOS resolved · {incident.resolution}</Text>}{categories.map(category=><Button key={category} secondary disabled={busy} label={category+' · SOS'} onPress={()=>report(category)}/>)}</>}
+      <Text style={styles.heading}>Trusted contacts</Text><Text style={styles.muted}>Save up to five people. Call them or open a prepared text message. You choose when to send it with your phone.</Text>
+      {contacts.map(contact=><View key={contact.id} style={styles.card}><Text style={styles.heading}>{contact.name}</Text><Text style={styles.body}>{contact.phone}</Text><Button secondary label={'Call '+contact.name} onPress={()=>dial(contact.phone)}/><Button secondary label={'Message '+contact.name} disabled={busy} onPress={()=>message(contact)}/><Button secondary label="Edit contact" disabled={busy} onPress={()=>{setEdit(contact.id);setName(contact.name);setPhone(contact.phone);}}/><Button secondary label="Remove contact" disabled={busy} onPress={()=>void run(async()=>{setContacts(await request<Contact[]>('safety/contacts',{action:'remove',id:contact.id}));if(edit===contact.id){setEdit(undefined);setName('');setPhone('');}})}/></View>)}
+      {(contacts.length<5||edit)&&<><TextInput accessibilityLabel="Contact name" placeholder="Contact name" style={styles.input} value={name} onChangeText={setName} maxLength={80}/><TextInput accessibilityLabel="Contact phone" placeholder="Phone · +94…" style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={24}/><Button label={edit?'Update contact':'Save trusted contact'} disabled={busy||!name.trim()||!phone.trim()} onPress={save}/></>}
+      {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+      <Button secondary label="Close safety center" onPress={()=>setOpen(false)}/>
+    </ScrollView></Modal></>;
+}
