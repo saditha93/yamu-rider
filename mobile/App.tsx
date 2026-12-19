@@ -1,3 +1,4 @@
+import {TrafficEta} from './TrafficEta';
 import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } from './Schedules';
 import { RideHistory, Rating } from './History';
 import { DriverMap, PinMap, type Area } from './PinMap';
@@ -159,6 +160,7 @@ function Rider() {
     {trip ? <View style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
+      {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status} id={trip.id} phase={trip.status}/>}
       <Text style={styles.heading}>{trip.pickup} → {trip.dropoff}</Text>
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · Cash</Text>}
