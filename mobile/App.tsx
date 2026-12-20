@@ -4,7 +4,7 @@ import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
 import {TrafficEta} from './TrafficEta';
 import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } from './Schedules';
-import { RideHistory, Rating } from './History';
+import { Rating } from './History';
 import { DriverMap, PinMap, type Area, type RideDraft } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Pressable, Text, View } from 'react-native';
@@ -177,7 +177,7 @@ function Rider() {
   function begin(){setError('');setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
   return <>
     {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?'Schedule ride':quote?'Confirm your ride':'Plan your ride'}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?statusLabel[trip.status]:'Where to?'}</Text></Reveal>}
-    {!planning&&<Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>}
+
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {trip ? <View style={styles.card}>
@@ -226,12 +226,13 @@ function Rider() {
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
         setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
       })}/>
-      {!areaPicker&&<Reveal><View style={{backgroundColor:'#123e37',padding:18,borderRadius:24,gap:14}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:'#ffffff1a',padding:12,borderRadius:16}}><Icon name="car" size={34} color="#ffca55"/></View><View style={{flex:1}}><Text style={{fontSize:23,fontWeight:'800',color:'white'}}>Book a taxi</Text><Text style={{fontSize:15,color:'#d8ece4'}}>Choose where you want to go</Text></View></View><Tile icon="search" title="Where are you going?" subtitle="Search a place or choose on map" disabled={busy||stale||!mapAreas.length} onPress={begin}/></View></Reveal>}
+      {!areaPicker&&<Reveal><View style={{backgroundColor:'#123e37',padding:18,borderRadius:24,gap:14}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:'#ffffff1a',padding:12,borderRadius:16}}><Icon name="car" size={34} color="#ffca55"/></View><View style={{flex:1}}><Text style={{fontSize:23,fontWeight:'800',color:'white'}}>Book a taxi</Text></View></View><Tile icon="search" title="Where are you going?" subtitle="Search or select on map" disabled={busy||stale||!mapAreas.length} onPress={begin}/></View></Reveal>}
       {areaPicker&&<><Text style={styles.heading}>Choose your service area</Text>{mapAreas.map(item=><Tile key={item.id} icon="pin" title={item.pickup} subtitle="Choose any supported pickup and destination" disabled={busy||stale} onPress={()=>{setAreaId(item.id);setAreaPicker(false);}}/>)}</>}
       {!mapAreas.length&&<Text style={styles.muted}>{loaded?'Map booking is currently unavailable.':'Checking service coverage…'}</Text>}
       {!areaPicker&&routes.filter(route=>!route.center).map(route=><Tile key={route.id} icon="route" title={route.pickup+' → '+route.dropoff} subtitle="Fixed fare service" disabled={busy||stale} onPress={()=>void action(async()=>setQuote(await request<Quote>('quotes',{routeId:route.id})))}/>)}
-      <RideHistory />
+
     </>}
+    {!planning&&<Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>}
   </>;
 }
 

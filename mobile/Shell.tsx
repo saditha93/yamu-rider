@@ -1,7 +1,8 @@
+import {HistoryList} from './History';
 import {Icon,Reveal,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Image, Modal, StatusBar, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -61,6 +62,9 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [account, setAccount] = useState(false);
+  const [section,setSection]=useState<'rides'|'earnings'>();
+  const scroll=useRef<ScrollView>(null);
+  useEffect(()=>{if(access!=='ready')setSection(undefined);},[access]);
   useEffect(()=>{if(access!=='ready')setAccount(false);},[access]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -82,7 +86,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
       : access === 'locked' ? <View style={styles.card}>
@@ -139,6 +143,8 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         </View>
       </>}
     </ScrollView>
+    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides',  'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={item==='home'?'Home':item==='rides'?'My rides':item==='account'?'Account':'Earnings'} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#e1f0e9':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{item==='home'?'Home':item==='rides'?'Rides':item==='account'?'Account':'Earnings'}</Text></Pressable>;})}</View></SafeAreaView>}
+    {access==='ready'&&section&&<Modal visible={true} animationType="slide" onRequestClose={()=>setSection(undefined)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={()=>setSection(undefined)} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:54}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View><Text style={styles.title}>{section==='rides'?'My rides':'Earnings'}</Text></Pressable>{section==='rides'?<HistoryList/>:null}</ScrollView></SafeAreaView></Modal>}
     {hidden && <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.teal}]} />}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
 }

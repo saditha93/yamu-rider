@@ -68,7 +68,7 @@ export function RideHistory() {
   </>;
 }
 
-function HistoryList() {
+export function HistoryList() {
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [query, setQuery] = useState({ cursor: '' });
