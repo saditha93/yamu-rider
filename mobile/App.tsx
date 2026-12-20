@@ -2,6 +2,7 @@ import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
 import {HeritageHero,Icon,Reveal,type IconName,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
+import {TripChat} from './TripChat';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
 import {TrafficEta} from './TrafficEta';
@@ -229,7 +230,7 @@ function Rider() {
       {trip.guestName && <Text style={styles.body}>Ride for {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
-      {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
+      {['assigned','arrived','in_progress'].includes(trip.status) && <><TripChat key={'chat:'+trip.id} id={trip.id}/><TripSharing key={'share:'+trip.id} id={trip.id}/></>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
         <Text style={styles.body}>{fare(trip.fareMinor)} · {t('cash')}</Text>}
       {['assigned', 'arrived', 'in_progress'].includes(trip.status) &&

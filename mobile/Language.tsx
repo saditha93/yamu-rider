@@ -4,6 +4,12 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ rideChat:['Ride chat','ගමන් කතාබහ','பயண உரையாடல்'],
+ closeRideChat:['Close chat','කතාබහ වසන්න','உரையாடலை மூடு'],
+ rideChatEmpty:['No messages yet','තවම පණිවිඩ නැත','இன்னும் செய்திகள் இல்லை'],
+ rideChatMessage:['Message','පණිවිඩය','செய்தி'],
+ rideChatSend:['Send message','පණිවිඩය යවන්න','செய்தியை அனுப்பு'],
+ rideChatError:['Chat unavailable. Try again.','කතාබහ ලබාගත නොහැක. නැවත උත්සාහ කරන්න.','உரையாடல் கிடைக்கவில்லை. மீண்டும் முயலுங்கள்.'],
  swapRoute:['Swap pickup and destination','නංවා ගැනීමේ ස්ථානය සහ ගමනාන්තය මාරු කරන්න','ஏற்றும் இடத்தையும் இலக்கையும் மாற்றுங்கள்'],
  newerRides:['Newer rides','මෑත ගමන්','புதிய பயணங்கள்'],
  ride:['Ride','ගමන','பயணம்'],
