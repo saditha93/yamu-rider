@@ -7,7 +7,7 @@ import { SchedulePicker, Upcoming, pickupTime, type Reservation, type Window } f
 import { Rating } from './History';
 import { DriverMap, PinMap, type Area, type RideDraft } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Pressable, Text, View } from 'react-native';
+import { AppState, BackHandler, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
@@ -65,9 +65,9 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
       style={{ color: '#123a34', backgroundColor: '#ffda8b', alignSelf: 'flex-start', paddingHorizontal: 12,
         paddingVertical: 6, borderRadius: 8, fontWeight: '800', fontSize: 26, letterSpacing: 2 }}>{identity.plate}</Text>
     {trip.status !== 'in_progress' && <>
-      <Text style={styles.muted}>Check the vehicle and plate before boarding. If they differ, keep your PIN private and cancel the ride.</Text>
+      <Text style={styles.muted}>{trip.guestName ? 'Ask your passenger to check the vehicle and plate before boarding. If they differ, keep the PIN private and cancel the ride.' : 'Check the vehicle and plate before boarding. If they differ, keep your PIN private and cancel the ride.'}</Text>
       {trip.status === 'arrived' && !!trip.pickupPin && !stale && (confirmed
-        ? <><Text style={styles.body}>Tell your driver this pickup PIN</Text><Text style={styles.pin}>{trip.pickupPin}</Text>
+        ? <><Text style={styles.body}>{trip.guestName ? 'Give this PIN to your guest after they confirm the vehicle.' : 'Tell your driver this pickup PIN'}</Text><Text style={styles.pin}>{trip.pickupPin}</Text>
           <Button secondary label="Hide PIN" onPress={() => setConfirmed(false)} /></>
         : <Button label="Vehicle matches · Show PIN" onPress={() => setConfirmed(true)} />)}
     </>}
@@ -110,6 +110,7 @@ function Rider() {
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
+  const [guestName, setGuestName] = useState<string>();
   const [areaId, setAreaId] = useState<string>();
   const [categories,setCategories]=useState<Category[]>([]);
   const [chooseCategory,setChooseCategory]=useState(false);
@@ -181,7 +182,7 @@ function Rider() {
     return()=>subscription.remove();
   },[trip,areaId,quote,later,areaPicker,busy,chooseCategory]);
   const planning=!trip&&(!!areaId||!!quote||areaPicker||chooseCategory);
-  function begin(){setError('');setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
+  function begin(){setError('');setGuestName(undefined);setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
   return <>
     {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?'Schedule ride':quote?'Confirm your ride':chooseCategory?'Choose a vehicle':'Plan your ride'}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?statusLabel[trip.status]:'Where to?'}</Text></Reveal>}
 
@@ -193,6 +194,7 @@ function Rider() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
+      {trip.guestName && <Text style={styles.body}>Ride for {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
       {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
@@ -223,8 +225,17 @@ function Rider() {
           const result = await request<Reservation[]>('schedules',{quoteId:quote.id,pickupAt});
           setItems(result); setQuote(undefined); setLater(false); setAreaId(undefined); setDraft(undefined);
         })}/> : <>
-      {quote.schedule && <Button icon="clock" secondary label="Book for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
-      <Button icon="car" label={busy ? 'Requesting…' : 'Book taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
+      <Button secondary label={guestName === undefined ? 'Book for someone else' : 'Switch to booking for myself'}
+        disabled={busy || stale} onPress={() => { setError(''); setGuestName(guestName === undefined ? '' : undefined); }} />
+      {guestName !== undefined && <>
+        <Text style={styles.heading}>Passenger name</Text>
+        <TextInput accessibilityLabel="Passenger name" style={styles.input} autoCapitalize="words"
+          maxLength={60} editable={!busy} value={guestName} onChangeText={setGuestName} />
+        <Text style={styles.muted}>You’ll receive trip updates. Share the car details and pickup PIN with your passenger. They pay cash.</Text>
+      </>}
+      {guestName === undefined && quote.schedule && <Button icon="clock" secondary label="Book for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
+      <Button icon="car" label={busy ? 'Requesting…' : 'Book taxi'} disabled={busy || stale || (guestName !== undefined && guestName.trim().length < 2)}
+        onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim() })))} />
       <Button secondary label="Change vehicle" disabled={busy} onPress={back}/>
       </>}
     </View> : chooseCategory ? <>
