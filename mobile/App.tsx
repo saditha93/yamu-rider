@@ -18,6 +18,7 @@ type Category={code:string;name:string;seats:number;multiplier:number};
 type Quote = Route & { categoryName?:string;categoryCode?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
+  const {t}=useLanguage();
   const [error, setError] = useState('');
   const captured = Date.parse(point.capturedAt);
   const [expired, setExpired] = useState<number>();
@@ -35,12 +36,12 @@ function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> 
     return <Text style={styles.muted}>Waiting for a fresh driver position.</Text>;
   function openMap() {
     if (Date.now() - captured >= 30000) {
-      setError('Waiting for a fresh position.');
+      setError(t('freshLocation'));
       return;
     }
     const query = encodeURIComponent(point.latitude + ',' + point.longitude);
     void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + query)
-      .catch(() => setError('Could not open Google Maps.'));
+      .catch(() => setError(t('mapsError')));
   }
   return <>
     <DriverMap point={point} />

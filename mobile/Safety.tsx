@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,AppState,Linking,Modal,Platform,ScrollView,Text,TextInput,View} from 'react-native';
 import * as Location from 'expo-location';
@@ -12,6 +13,7 @@ const categories=['Unsafe situation','Medical emergency','Accident','Other'] as 
 const staging=process.env.EXPO_PUBLIC_API_URL==='https://api-staging.yamu.taxi';
 const shareSite=staging?'https://downloads.yamu.taxi/share':'https://yamu.taxi/share';
 export function Safety({tripId}:{tripId?:string}){
+  const {t}=useLanguage();
   const [open,setOpen]=useState(false);
   const [contacts,setContacts]=useState<Contact[]>([]);
   const [incident,setIncident]=useState<Incident|null>(null);
@@ -39,18 +41,18 @@ export function Safety({tripId}:{tripId?:string}){
     setIncident(await request<Incident>('safety/incident',{requestId:requestId.current,category,location}));requestId.current=undefined;
   })}]);}
   function message(contact:Contact){void run(async()=>{let body='Please check on me. I may need assistance on Yamu.';if(tripId){const share=await request<{token:string}>('trips/'+tripId+'/sharing',{action:'create'});body+=' Follow my ride: '+shareSite+'#'+share.token;}const separator=Platform.OS==='ios'?'&':'?';await Linking.openURL('sms:'+contact.phone+separator+'body='+encodeURIComponent(body));});}
-  return <><View style={{backgroundColor:'#fbe9e5',borderRadius:14,padding:6}}><Button secondary icon="shield" label="Safety & SOS" onPress={()=>setOpen(true)}/></View>
+  return <><View style={{backgroundColor:'#fbe9e5',borderRadius:14,padding:6}}><Button secondary icon="shield" label={t('safety')} onPress={()=>setOpen(true)}/></View>
     <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:22,paddingTop:55,gap:12,backgroundColor:'#f7f5ed',flexGrow:1}}>
-      <View style={{flexDirection:"row",alignItems:"center",gap:12}}><Icon name="shield" size={33}/><Text style={styles.title}>Safety center</Text></View>
+      <View style={{flexDirection:"row",alignItems:"center",gap:12}}><Icon name="shield" size={33}/><Text style={styles.title}>{t('safetyCenter')}</Text></View>
       {staging&&<Text style={styles.muted}>Staging · SOS incidents are test records.</Text>}
-      <Text style={styles.body}>For immediate danger, contact emergency services directly. Yamu dispatch availability is subject to staffing.</Text>
-      <Button icon="phone" label="Police · 119" onPress={()=>dial('119',true)}/><Button icon="phone" label="Ambulance · 1990" onPress={()=>dial('1990',true)}/>
-      <Text style={styles.heading}>Alert Yamu dispatch</Text>
-      {incident&&!incident.resolvedAt?<View style={styles.card}><Text style={styles.heading}>{incident.acknowledgedAt?'Dispatch acknowledged':'SOS recorded · awaiting acknowledgment'}</Text><Text style={styles.body}>{incident.category} · #{incident.id.slice(0,8)}</Text></View>:<>{incident?.resolvedAt&&<Text style={styles.body}>Previous SOS resolved · {incident.resolution}</Text>}{categories.map(category=><Button key={category} icon="alert" secondary disabled={busy} label={category+' · SOS'} onPress={()=>report(category)}/>)}</>}
-      <Text style={styles.heading}>Trusted contacts</Text><Text style={styles.muted}>Save up to five people. Call them or open a prepared text message. You choose when to send it with your phone.</Text>
+      <Text style={styles.body}>{t('emergencyHelp')}</Text>
+      <Button icon="phone" label={t('police')} onPress={()=>dial('119',true)}/><Button icon="phone" label={t('ambulance')} onPress={()=>dial('1990',true)}/>
+      <Text style={styles.heading}>{t('alertDispatch')}</Text>
+      {incident&&!incident.resolvedAt?<View style={styles.card}><Text style={styles.heading}>{incident.acknowledgedAt?t('dispatchAcknowledged'):t('sosRecorded')}</Text><Text style={styles.body}>{incident.category} · #{incident.id.slice(0,8)}</Text></View>:<>{incident?.resolvedAt&&<Text style={styles.body}>Previous SOS resolved · {incident.resolution}</Text>}{categories.map(category=><Button key={category} icon="alert" secondary disabled={busy} label={category+' · SOS'} onPress={()=>report(category)}/>)}</>}
+      <Text style={styles.heading}>{t('trustedContacts')}</Text><Text style={styles.muted}>Save up to five people. Call them or open a prepared text message. You choose when to send it with your phone.</Text>
       {contacts.map(contact=><View key={contact.id} style={styles.card}><Text style={styles.heading}>{contact.name}</Text><Text style={styles.body}>{contact.phone}</Text><Button secondary icon="phone" label={'Call '+contact.name} onPress={()=>dial(contact.phone)}/><Button secondary icon="message" label={'Message '+contact.name} disabled={busy} onPress={()=>message(contact)}/><Button secondary label="Edit contact" disabled={busy} onPress={()=>{setEdit(contact.id);setName(contact.name);setPhone(contact.phone);}}/><Button secondary label="Remove contact" disabled={busy} onPress={()=>void run(async()=>{setContacts(await request<Contact[]>('safety/contacts',{action:'remove',id:contact.id}));if(edit===contact.id){setEdit(undefined);setName('');setPhone('');}})}/></View>)}
-      {(contacts.length<5||edit)&&<><TextInput accessibilityLabel="Contact name" placeholder="Contact name" style={styles.input} value={name} onChangeText={setName} maxLength={80}/><TextInput accessibilityLabel="Contact phone" placeholder="Phone · +94…" style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={24}/><Button label={edit?'Update contact':'Save trusted contact'} disabled={busy||!name.trim()||!phone.trim()} onPress={save}/></>}
+      {(contacts.length<5||edit)&&<><TextInput accessibilityLabel={t('contactName')} placeholder={t('contactName')} style={styles.input} value={name} onChangeText={setName} maxLength={80}/><TextInput accessibilityLabel="Contact phone" placeholder="Phone · +94…" style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={24}/><Button label={edit?'Update contact':'Save trusted contact'} disabled={busy||!name.trim()||!phone.trim()} onPress={save}/></>}
       {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      <Button secondary label="Close safety center" onPress={()=>setOpen(false)}/>
+      <Button secondary label={t('closeSafety')} onPress={()=>setOpen(false)}/>
     </ScrollView></Modal></>;
 }

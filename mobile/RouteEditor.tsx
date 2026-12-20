@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import {useState} from 'react';
 import {Modal,ScrollView,Text,View} from 'react-native';
 import {GoogleMap,googleMapsEnabled} from './GoogleMap';
@@ -7,6 +8,7 @@ import {request,fare,type Trip} from './client';
 type Point={latitude:number;longitude:number};
 type Preview={id:string;fareMinor:number;previousFareMinor:number;meters:number;durationSeconds:number};
 export function RouteEditor({trip,disabled,applied}:{trip:Trip;disabled:boolean;applied:(trip:Trip)=>void}){
+  const {t}=useLanguage();
   const [open,setOpen]=useState(false);
   const [stops,setStops]=useState<Point[]>([]);
   const [destination,setDestination]=useState<Point>();
@@ -34,7 +36,7 @@ export function RouteEditor({trip,disabled,applied}:{trip:Trip;disabled:boolean;
     }catch(e){setError(e instanceof Error?e.message:'Could not revise route.');}
     finally{setBusy(false);}
   }
-  if(!open)return <Button secondary label="Change destination or stops" disabled={disabled} onPress={begin}/>;
+  if(!open)return <Button secondary label={t('changeRoute')} disabled={disabled} onPress={begin}/>;
   return <Modal visible={open} animationType="slide" onRequestClose={()=>{if(!busy)setOpen(false);}}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:56,gap:12,backgroundColor:"#f7f5ed",flexGrow:1}}>
     <Text style={styles.heading}>Edit route</Text>

@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import {RouteSummary,Tile,Reveal} from './Design';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -11,6 +12,7 @@ type Page = { items: Entry[]; next: string | null };
 const when = new Intl.DateTimeFormat('en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
 
 function Report({ id, initial }: { id: string; initial: Issue | null }) {
+  const {t}=useLanguage();
   const [issue, setIssue] = useState(initial);
   const [open, setOpen] = useState(false);
   const [category, choose] = useState('');
@@ -28,19 +30,19 @@ function Report({ id, initial }: { id: string; initial: Issue | null }) {
     <Text style={styles.body}>Support · {issue.category} · {issue.status}</Text>
     {!!issue.reply && <Text selectable style={styles.body}>Dispatch · {issue.reply}</Text>}
   </View>;
-  if (!open) return <Button secondary label="Report a problem" onPress={() => setOpen(true)} />;
+  if (!open) return <Button secondary label={t('reportProblem')} onPress={() => setOpen(true)} />;
   return <>
-    <Text style={styles.heading}>Contact dispatch</Text>
+    <Text style={styles.heading}>{t('contactDispatch')}</Text>
     <Text style={styles.muted}>One report per ride. For emergencies, contact local emergency services directly.</Text>
     {['Fare', 'Lost item', 'Conduct', 'Other'].map(value =>
       <Button key={value} secondary={value !== category} disabled={busy} label={(value === category ? '✓ ' : '') + value}
         onPress={() => choose(value)} />)}
     <TextInput accessibilityLabel="Problem details" multiline maxLength={1000} editable={!busy}
-      style={[styles.input, { minHeight: 90 }]} placeholder="What happened? Leave out passwords and PINs."
+      style={[styles.input, { minHeight: 90 }]} placeholder={t('reportPlaceholder')}
       placeholderTextColor="#536761" value={details} onChangeText={edit} />
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     <Button disabled={busy || !category || details.trim().length < 5} label={busy ? 'Sending…' : 'Send report'} onPress={() => void send()} />
-    <Button secondary disabled={busy} label="Cancel report" onPress={() => setOpen(false)} />
+    <Button secondary disabled={busy} label={t('cancelReport')} onPress={() => setOpen(false)} />
   </>;
 }
 
@@ -71,6 +73,7 @@ export function RideHistory() {
 }
 
 export function HistoryList() {
+  const {t}=useLanguage();
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [query, setQuery] = useState({ cursor: '' });
@@ -90,16 +93,17 @@ export function HistoryList() {
     return () => controller.abort();
   }, [query]);
   return <>
-    <Text style={styles.heading}>Your rides</Text>
+    <Text style={styles.heading}>{t('yourRides')}</Text>
     {items.map(item => <Record key={item.id} item={item} />)}
-    {busy ? <Text style={styles.muted}>Loading rides…</Text> : failed ?
-      <Button secondary label="Retry loading rides" onPress={() => setQuery({ ...query })} /> :
-      next ? <Button secondary label="Earlier rides" onPress={() => setQuery({ cursor: next })} /> :
-      !items.length && <Text style={styles.muted}>No past rides yet.</Text>}
+    {busy ? <Text style={styles.muted}>{t('loadingRides')}</Text> : failed ?
+      <Button secondary label={t('retryHistory')} onPress={() => setQuery({ ...query })} /> :
+      next ? <Button secondary label={t('earlierRides')} onPress={() => setQuery({ cursor: next })} /> :
+      !items.length && <Text style={styles.muted}>{t('noHistory')}</Text>}
   </>;
 }
 
 export function Rating({ id, initial }: { id: string; initial?: Review | null }) {
+  const {t}=useLanguage();
   const [review, setReview] = useState(initial);
   const [stars, rate] = useState(0);
   const [comment, edit] = useState('');
@@ -117,7 +121,7 @@ export function Rating({ id, initial }: { id: string; initial?: Review | null })
     {!!review.comment && <Text style={styles.body}>{review.comment}</Text>}
   </>;
   return <>
-    <Text style={styles.heading}>How was your driver?</Text>
+    <Text style={styles.heading}>{t('rateDriver')}</Text>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n + ' out of 5'}
         accessibilityState={{ selected: stars === n }} disabled={busy} onPress={() => rate(n)}
@@ -127,7 +131,7 @@ export function Rating({ id, initial }: { id: string; initial?: Review | null })
     </View>
     {stars > 0 && <>
       <Text style={styles.muted}>Your comment goes to dispatch. Drivers see their average rating.</Text>
-      <TextInput accessibilityLabel="Private review" placeholder="Optional feedback" placeholderTextColor="#536761" multiline
+      <TextInput accessibilityLabel={t('privateReview')} placeholder={t('optionalFeedback')} placeholderTextColor="#536761" multiline
         style={styles.input} maxLength={500} value={comment} editable={!busy} onChangeText={edit} />
       <Button label={busy ? 'Saving…' : 'Submit ' + stars + '/5 rating'} disabled={busy} onPress={() => void send()} />
     </>}

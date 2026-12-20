@@ -185,7 +185,7 @@ export function useSession(role: 'rider' | 'driver') {
       const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
         setError(error.code === 'invalid_credentials' ? localized('credentials')
-          : 'Could not sign in. Check your connection and try again.');
+          : localized('signInError'));
         return;
       }
       const id = (await auth.auth.getSession()).data.session?.user.id;
@@ -197,7 +197,7 @@ export function useSession(role: 'rider' | 'driver') {
       setAccess('checking');
       await restore();
     } catch {
-      await signOut('Could not save your session on this device. Please try again.');
+      await signOut(localized('sessionSaveError'));
     } finally {
       checking.current = false;
       setBusy(false);
