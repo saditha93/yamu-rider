@@ -1,3 +1,4 @@
+import {localized} from './Language';
 import { disconnectPush } from './RideAlerts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -92,7 +93,7 @@ export function useSession(role: 'rider' | 'driver') {
         setEnabled(false);
         setNotice('');
         setAccess('login');
-        setError('Your session ended. Please sign in again.');
+        setError(localized('authError'));
       }
     });
     if (AppState.currentState !== 'background') void client.startAutoRefresh();
@@ -183,7 +184,7 @@ export function useSession(role: 'rider' | 'driver') {
     try {
       const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
-        setError(error.code === 'invalid_credentials' ? 'Check your email and password.'
+        setError(error.code === 'invalid_credentials' ? localized('credentials')
           : 'Could not sign in. Check your connection and try again.');
         return;
       }

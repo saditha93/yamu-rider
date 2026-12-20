@@ -1,3 +1,4 @@
+import {isEnglish,localized} from './Language';
 import 'react-native-url-polyfill/auto';
 import { createClient, type Session } from '@supabase/supabase-js';
 
@@ -20,7 +21,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   if (!auth || !apiUrl) throw new Error('This build needs its sign-in and API configuration.');
   const { data } = await auth.auth.getSession();
   const session: Session | null = data.session;
-  if (!session) throw new Error('Sign in to continue.');
+  if (!session) throw new Error(localized('authError'));
   const timeout = new AbortController();
   const abort = () => timeout.abort();
   if (signal?.aborted) abort();
@@ -43,17 +44,26 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
     if ((response.status === 401 || response.status === 403) && !signal?.aborted) {
       const current = await auth.auth.getSession();
       if (current.data.session?.access_token === session.access_token && !signal?.aborted) {
-        const denied = new AccessDenied('Your access has changed. Please sign in again.');
+        const denied = new AccessDenied(localized('authError'));
         if (path !== 'me') accessEvents.forEach(listener => listener(denied));
         throw denied;
       }
     }
     if (!response.headers.get('content-type')?.includes('application/json')) {
-      throw new Error('Could not reach the ride service. Please try again.');
+      throw new Error(localized('connection'));
     }
     const result = await response.json();
-    if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Try this action again.');
+    if (!response.ok) {
+      const message=typeof result.message==='string'?result.message:'';
+      const translated=/PIN/i.test(message)?localized('invalidPin'):response.status===400?localized('badInput'):
+        response.status===404?localized('notFound'):response.status===409?localized('refreshTrip'):
+        response.status>=500?localized('connection'):localized('failed');
+      throw new Error(isEnglish()&&message?message:translated);
+    }
     return result;
+  } catch(error) {
+    if(!signal?.aborted&&(error instanceof TypeError||error instanceof Error&&error.name==='AbortError'))throw new Error(localized('connection'));
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);

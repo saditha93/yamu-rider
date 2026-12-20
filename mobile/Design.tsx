@@ -1,3 +1,4 @@
+import {useLanguage} from './Language';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {AccessibilityInfo,Animated,AppState,Pressable,Text,View} from 'react-native';
 import Svg,{Path,Circle} from 'react-native-svg';
@@ -35,7 +36,8 @@ export function StatusIllustration({kind,title,subtitle,animate=false}:{kind:Ico
   </View>;
 }
 export function RouteSummary({pickup,dropoff}:{pickup:string;dropoff:string}){
-  return <View style={{gap:10,paddingVertical:5}}>{[{title:'Pick up',value:pickup,icon:'pin' as const},{title:'Going to',value:dropoff,icon:'route' as const}].map((row,i)=><View key={row.title} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:14,backgroundColor:i?'#fff0ce':'#e5f3ef',alignItems:'center',justifyContent:'center'}}><Icon name={row.icon}/></View><View style={{flex:1}}><Text style={{color:'#536761',fontSize:14,fontWeight:'600'}}>{row.title}</Text><Text style={{color:'#15352f',fontWeight:'700',fontSize:18}}>{locationLabel(row.value,i?'Destination pin':'Pickup pin')}</Text></View></View>)}</View>;
+  const {t}=useLanguage();
+  return <View style={{gap:10,paddingVertical:5}}>{[{title:t('pickup'),value:pickup,icon:'pin' as const},{title:t('dropoff'),value:dropoff,icon:'route' as const}].map((row,i)=><View key={row.title} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:14,backgroundColor:i?'#fff0ce':'#e5f3ef',alignItems:'center',justifyContent:'center'}}><Icon name={row.icon}/></View><View style={{flex:1}}><Text style={{color:'#536761',fontSize:14,fontWeight:'600'}}>{row.title}</Text><Text style={{color:'#15352f',fontWeight:'700',fontSize:18}}>{row.value===t('currentLocation')?t('currentLocation'):row.value==='Current location'?t('currentLocation'):locationLabel(row.value,i?t('destinationPin'):t('pickupPin'))}</Text></View></View>)}</View>;
 }
 export function locationLabel(value:string,fallback:string){return !value.trim()||/^(unknown|undefined|null)( address)?$/i.test(value.trim())||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(value.trim())?fallback:value;}
 export function Tile({icon,title,subtitle,onPress,disabled}:{icon:IconName;title:string;subtitle?:string;onPress:()=>void;disabled?:boolean}){

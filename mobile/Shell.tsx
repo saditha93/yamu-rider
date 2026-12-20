@@ -1,3 +1,4 @@
+import {languages,useLanguage} from './Language';
 import {HistoryList} from './History';
 import {Icon,Reveal,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
@@ -44,11 +45,12 @@ const receiptTime = new Intl.DateTimeFormat('en-LK', {
 });
 
 export function CashReceipt({ trip }: { trip: Trip }) {
-  if (!trip.cashRecordedAt) return <Text style={styles.error}>No cash receipt recorded.</Text>;
+  const {t}=useLanguage();
+  if (!trip.cashRecordedAt) return <Text style={styles.error}>{t('noReceipt')}</Text>;
   return <View style={receiptStyles.panel}>
-    <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>Cash received · {fare(trip.fareMinor)}</Text></View>
+    <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>{t('cashReceived')} · {fare(trip.fareMinor)}</Text></View>
     <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
-    <Text selectable style={styles.muted}>Receipt #{trip.id.slice(0, 12).toUpperCase()}</Text>
+    <Text selectable style={styles.muted}>{t('receipt')} #{trip.id.slice(0, 12).toUpperCase()}</Text>
   </View>;
 }
 
@@ -57,6 +59,20 @@ const receiptStyles = StyleSheet.create({
 });
 
 export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
+  const {t,language,select}=useLanguage();
+  const [languageBusy,setLanguageBusy]=useState(false);
+  const [languageError,setLanguageError]=useState(false);
+  const languagePicker=<View style={styles.card}>
+    <Text style={styles.heading}>{t('language')}</Text>
+    {(Object.keys(languages) as (keyof typeof languages)[]).map(code=>
+      <Pressable key={code} accessibilityRole="radio" accessibilityState={{checked:language===code,disabled:languageBusy}}
+        disabled={languageBusy} onPress={async()=>{setLanguageBusy(true);setLanguageError(false);try{await select(code);}catch{setLanguageError(true);}finally{setLanguageBusy(false);}}}
+        style={{padding:12,borderRadius:10,backgroundColor:language===code?'#e1f0e9':'white'}}>
+        <Text style={styles.body}>{languages[code]}</Text>
+      </Pressable>)}
+    {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
+  </View>;
+
   const { access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,7 +101,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
+    <StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><Image source={require('./logo.png')} style={styles.logo} /><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
@@ -108,27 +124,27 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Text accessibilityRole="header" style={styles.heading}>Reconnecting…</Text>
         <Text style={styles.body}>We’ll check your session again automatically. Check your connection or retry now.</Text>
         <Button label="Retry now" onPress={() => void restore()} />
-        <Button secondary label="Sign out" onPress={() => void signOut()} />
+        <Button secondary label={t('signOut')} onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         {children}
-        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>Account</Text><View style={styles.card}><RideAlerts role={role}/>
+        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>{t('account')}</Text>{languagePicker}<View style={styles.card}><RideAlerts role={role}/>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
-        <Button secondary disabled={busy} label="Sign out" onPress={() => {setAccount(false);void signOut();}} /></View><Button secondary label="Back to home" onPress={()=>setAccount(false)}/></ScrollView></SafeAreaView></Modal>
+        <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);void signOut();}} /></View><Button secondary label={t('back')} onPress={()=>setAccount(false)}/></ScrollView></SafeAreaView></Modal>
       </> : <>
-        <Reveal><View style={{padding:20,borderRadius:22,backgroundColor:'#e6f0eb',gap:10}}><Icon name={role==='rider'?'car':'route'} size={40}/><Text accessibilityRole="header" style={styles.title}>{role === 'rider' ? 'Your ride, your way.' : 'Drive with Yamu.'}</Text><Text style={styles.muted}>Sign in to your account.</Text></View></Reveal>
+        <Reveal><View style={{padding:20,borderRadius:22,backgroundColor:'#e6f0eb',gap:10}}><Icon name={role==='rider'?'car':'route'} size={40}/><Text accessibilityRole="header" style={styles.title}>{t(role==='rider'?'riderWelcome':'driverWelcome')}</Text><Text style={styles.muted}>{t('signInPrompt')}</Text></View></Reveal>
         <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.heading}>Sign in</Text>
-          <Text style={styles.body}>Email</Text>
-          <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
-          <Text style={styles.body}>Password</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
+          <Text style={styles.body}>{t('email')}</Text>
+          <TextInput accessibilityLabel={t('email')} autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
+          <Text style={styles.body}>{t('password')}</Text>
           <View style={styles.passwordRow}>
-            <TextInput accessibilityLabel="Password" autoComplete="current-password"
+            <TextInput accessibilityLabel={t('password')} autoComplete="current-password"
               autoCapitalize="none" autoCorrect={false} secureTextEntry={!showPassword}
               style={[styles.input, styles.passwordInput]} value={password} onChangeText={setPassword} />
             <Pressable accessibilityRole="button" disabled={busy} style={styles.eye}
-              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              accessibilityLabel={t(showPassword?'hidePassword':'showPassword')}
               onPress={() => setShowPassword(visible => !visible)}>
               <Svg width={23} height={23} viewBox="0 0 24 24" fill="none"
                 stroke={colors.teal} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
@@ -139,12 +155,13 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             </Pressable>
           </View>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Button label={busy ? 'Signing in…' : 'Continue'} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
+          <Button label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
         </View>
+        {languagePicker}
       </>}
     </ScrollView>
-    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides',  'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={item==='home'?'Home':item==='rides'?'My rides':item==='account'?'Account':'Earnings'} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#e1f0e9':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{item==='home'?'Home':item==='rides'?'Rides':item==='account'?'Account':'Earnings'}</Text></Pressable>;})}</View></SafeAreaView>}
-    {access==='ready'&&section&&<Modal visible={true} animationType="slide" onRequestClose={()=>setSection(undefined)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={()=>setSection(undefined)} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:54}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View><Text style={styles.title}>{section==='rides'?'My rides':'Earnings'}</Text></Pressable>{section==='rides'?<HistoryList/>:null}</ScrollView></SafeAreaView></Modal>}
+    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides',  'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={t(item==='rides'?'myRides':item)} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#e1f0e9':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{t(item)}</Text></Pressable>;})}</View></SafeAreaView>}
+    {access==='ready'&&section&&<Modal visible={true} animationType="slide" onRequestClose={()=>setSection(undefined)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} onPress={()=>setSection(undefined)} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:54}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View><Text style={styles.title}>{t(section==='rides'?'myRides':'earnings')}</Text></Pressable>{section==='rides'?<HistoryList/>:null}</ScrollView></SafeAreaView></Modal>}
     {hidden && <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.teal}]} />}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
 }

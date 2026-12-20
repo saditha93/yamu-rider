@@ -1,0 +1,158 @@
+import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
+import * as SecureStore from 'expo-secure-store';
+
+export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
+type Language=keyof typeof languages;
+const messages={
+ book:["Book taxi", "ටැක්සිය වෙන්කරන්න", "டாக்ஸி பதிவு செய்யுங்கள்"],
+ bookLater:["Book for later", "පසුවට වෙන්කරන්න", "பின்னர் முன்பதிவு செய்யுங்கள்"],
+ cancelRide:["Cancel ride", "ගමන අවලංගු කරන්න", "பயணத்தை ரத்து செய்யுங்கள்"],
+ startRide:["Start ride", "ගමන අරඹන්න", "பயணத்தைத் தொடங்குங்கள்"],
+ arrival:["I have arrived", "මම පැමිණියා", "நான் வந்துவிட்டேன்"],
+ online:["Go online", "සබැඳි වන්න", "இணையுங்கள்"],
+ offline:["Go offline", "සබැඳියෙන් ඉවත් වන්න", "இணைப்பிலிருந்து விலகுங்கள்"],
+ saveError:["Could not save language.", "භාෂාව සුරැකීමට නොහැකි විය.", "மொழியைச் சேமிக்க முடியவில்லை."],
+ alerts:["Ride alerts", "ගමන් දැනුම්දීම්", "பயண அறிவிப்புகள்"],
+ enableAlerts:["Enable ride alerts", "ගමන් දැනුම්දීම් සක්‍රිය කරන්න", "பயண அறிவிப்புகளை இயக்கவும்"],
+ disableAlerts:["Ride alerts on · Turn off", "ගමන් දැනුම්දීම් සක්‍රියයි · අක්‍රිය කරන්න", "அறிவிப்புகள் இயக்கத்தில் · அணைக்கவும்"],
+ updatingAlerts:["Updating alerts…", "දැනුම්දීම් යාවත්කාලීන කරමින්…", "அறிவிப்புகள் புதுப்பிக்கப்படுகின்றன…"],
+ allowAlerts:["Allow ride alerts in Settings", "සැකසුම් තුළ දැනුම්දීම්වලට ඉඩ දෙන්න", "அமைப்புகளில் பயண அறிவிப்புகளை அனுமதிக்கவும்"],
+ alertError:["Ride alerts unavailable · Retry", "දැනුම්දීම් ලබාගත නොහැක · නැවත උත්සාහ කරන්න", "அறிவிப்புகள் கிடைக்கவில்லை · மீண்டும் முயலவும்"],
+ pickup:["Pick up", "නංවා ගැනීම", "ஏற்றும் இடம்"],
+ dropoff:["Going to", "ගමනාන්තය", "செல்லும் இடம்"],
+ pickupPin:["Pickup pin", "නංවා ගැනීමේ සලකුණ", "ஏற்றும் இடக் குறி"],
+ destinationPin:["Destination pin", "ගමනාන්ත සලකුණ", "இறங்கும் இடக் குறி"],
+ currentLocation:["Current location", "වත්මන් ස්ථානය", "தற்போதைய இருப்பிடம்"],
+ trip:["Your trip", "ඔබේ ගමන", "உங்கள் பயணம்"],
+ cash:["Cash", "මුදල්", "ரொக்கம்"],
+ cashReceived:["Cash received", "මුදල් ලැබුණා", "ரொக்கம் பெறப்பட்டது"],
+ cashAtDropoff:["Cash at drop-off", "ගමනාන්තයේදී මුදලින් ගෙවන්න", "இறங்கும்போது ரொக்கமாகச் செலுத்துங்கள்"],
+ receipt:["Receipt", "රිසිට්පත", "ரசீது"],
+ passenger:["Passenger name", "මගියාගේ නම", "பயணியின் பெயர்"],
+ guest:["Guest passenger", "අමුත්තා", "விருந்தினர் பயணி"],
+ activeRides:["Active rides", "සක්‍රිය ගමන්", "நடப்புப் பயணங்கள்"],
+ myRide:["My ride", "මගේ ගමන", "எனது பயணம்"],
+ anotherPassenger:["Book another passenger", "තවත් මගියෙකු සඳහා වෙන්කරන්න", "மற்றொரு பயணிக்குப் பதிவு செய்யுங்கள்"],
+ anotherRide:["Book another ride", "තවත් ගමනක් වෙන්කරන්න", "மற்றொரு பயணத்தைப் பதிவு செய்யுங்கள்"],
+ bookGuest:["Book for someone else", "වෙනත් අයෙකු සඳහා වෙන්කරන්න", "வேறொருவருக்காகப் பதிவு செய்யுங்கள்"],
+ bookSelf:["Switch to booking for myself", "මා සඳහා වෙන් කිරීමට මාරු වන්න", "எனக்காகப் பதிவு செய்ய மாற்றுங்கள்"],
+ accept:["Accept ride", "ගමන පිළිගන්න", "பயணத்தை ஏற்கவும்"],
+ decline:["Decline", "ප්‍රතික්ෂේප කරන්න", "நிராகரிக்கவும்"],
+ newOffer:["New ride", "නව ගමනක්", "புதிய பயணம்"],
+ waiting:["Pickup waiting", "නංවා ගැනීමට රැඳී සිටීම", "ஏற்றுமிடக் காத்திருப்பு"],
+ waitCharge:["Waiting charge so far", "දැනට රැඳී සිටීමේ ගාස්තුව", "இதுவரையிலான காத்திருப்புக் கட்டணம்"],
+ waitIncluded:["Waiting charge included", "රැඳී සිටීමේ ගාස්තුව ඇතුළත්", "காத்திருப்புக் கட்டணம் சேர்க்கப்பட்டுள்ளது"],
+ cancellationFee:["Cancellation fee assessed", "අවලංගු කිරීමේ ගාස්තුව නියම කර ඇත", "ரத்துக் கட்டணம் விதிக்கப்பட்டது"],
+ uncollected:["Uncollected", "අය කර නැත", "வசூலிக்கப்படவில்லை"],
+ noShow:["Passenger no-show", "මගියා පැමිණ නැත", "பயணி வரவில்லை"],
+ keepWaiting:["Keep waiting", "තවදුරටත් රැඳී සිටින්න", "தொடர்ந்து காத்திருக்கவும்"],
+ confirmNoShow:["Confirm no-show", "මගියා නොපැමිණි බව තහවුරු කරන්න", "பயணி வரவில்லை என்பதை உறுதிசெய்க"],
+ askPin:["Ask for the PIN", "PIN අංකය ඉල්ලන්න", "PIN எண்ணைக் கேளுங்கள்"],
+ pickupCode:["Pickup PIN", "නංවා ගැනීමේ PIN අංකය", "ஏற்றுமிட PIN எண்"],
+ invalidPin:["Check the pickup PIN and try again.", "PIN අංකය පරීක්ෂා කර නැවත උත්සාහ කරන්න.", "PIN எண்ணைச் சரிபார்த்து மீண்டும் முயலவும்."],
+ refreshTrip:["Refresh the ride before continuing.", "ඉදිරියට යාමට පෙර ගමන යාවත්කාලීන කරන්න.", "தொடரும் முன் பயணத்தைப் புதுப்பிக்கவும்."],
+ badInput:["Check the details and try again.", "විස්තර පරීක්ෂා කර නැවත උත්සාහ කරන්න.", "விவரங்களைச் சரிபார்த்து மீண்டும் முயலவும்."],
+ notFound:["This item is no longer available.", "මෙය තවදුරටත් ලබාගත නොහැක.", "இது இனி கிடைக்காது."],
+ connection:["Could not reach the service. Try again.", "සේවාවට සම්බන්ධ වීමට නොහැකි විය. නැවත උත්සාහ කරන්න.", "சேவையுடன் இணைக்க முடியவில்லை. மீண்டும் முயலவும்."],
+ failed:["Could not complete this action. Try again.", "ක්‍රියාව සම්පූර්ණ කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.", "இந்தச் செயலை முடிக்க முடியவில்லை. மீண்டும் முயலவும்."],
+ authError:["Please sign in again.", "කරුණාකර නැවත පිවිසෙන්න.", "மீண்டும் உள்நுழையவும்."],
+ stale:["Connection lost. Showing the last ride update.", "සම්බන්ධතාව නැතිවිය. අවසන් ගමන් යාවත්කාලීනය පෙන්වයි.", "இணைப்பு துண்டிக்கப்பட்டது. கடைசிப் பயணத் தகவல் காட்டப்படுகிறது."],
+ minuteRate:["{free} min free · {rate} per additional minute", "මිනිත්තු {free}ක් නොමිලේ · අමතර මිනිත්තුවකට {rate}", "{free} நிமிடங்கள் இலவசம் · கூடுதல் நிமிடத்திற்கு {rate}"],
+ waitingCap:["Charges capped at {limit} min. No-show fee {fee}.", "ගාස්තුව මිනිත්තු {limit}කට සීමා වේ. මගියා නොපැමිණීමේ ගාස්තුව {fee}.", "கட்டணம் {limit} நிமிடங்கள் வரை. பயணி வராததற்கான கட்டணம் {fee}."],
+ choosePickup:["Choose pickup", "නංවා ගැනීමේ ස්ථානය තෝරන්න", "ஏற்றும் இடத்தைத் தேர்ந்தெடுங்கள்"],
+ destination:["Destination", "ගමනාන්තය", "இறங்கும் இடம்"],
+ chooseDestination:["Choose destination", "ගමනාන්තය තෝරන්න", "இறங்கும் இடத்தைத் தேர்ந்தெடுங்கள்"],
+ useLocation:["Use current location", "වත්මන් ස්ථානය භාවිත කරන්න", "தற்போதைய இருப்பிடத்தைப் பயன்படுத்தவும்"],
+ locating:["Finding your location…", "ඔබේ ස්ථානය සොයමින්…", "உங்கள் இருப்பிடத்தைக் கண்டறிகிறோம்…"],
+ nearby:["Nearby suggestions", "අවට ස්ථාන යෝජනා", "அருகிலுள்ள இடப் பரிந்துரைகள்"],
+ saved:["Saved & recent places", "සුරැකි සහ මෑත ස්ථාන", "சேமித்த மற்றும் சமீபத்திய இடங்கள்"],
+ chooseMap:["Choose on map", "සිතියමෙන් තෝරන්න", "வரைபடத்தில் தேர்ந்தெடுங்கள்"],
+ selectedMap:["Selected on map", "සිතියමෙන් තෝරා ඇත", "வரைபடத்தில் தேர்ந்தெடுக்கப்பட்டது"],
+ rideLocations:["Your ride locations", "ඔබේ ගමනේ ස්ථාන", "உங்கள் பயண இடங்கள்"],
+ seePrice:["See price", "ගාස්තුව බලන්න", "கட்டணத்தைப் பாருங்கள்"],
+ addStop:["Add stop", "නැවතුමක් එක් කරන්න", "நிறுத்தத்தைச் சேர்க்கவும்"],
+ closeSearch:["Close search", "සෙවුම වසන්න", "தேடலை மூடுங்கள்"],
+ outsideArea:["Choose a place inside the service area.", "සේවා ප්‍රදේශය තුළ ස්ථානයක් තෝරන්න.", "சேவைப் பகுதிக்குள் ஓர் இடத்தைத் தேர்ந்தெடுங்கள்."],
+ gpsError:["Choose pickup on the map.", "නංවා ගැනීමේ ස්ථානය සිතියමෙන් තෝරන්න.", "ஏற்றும் இடத்தை வரைபடத்தில் தேர்ந்தெடுங்கள்."],
+ cashConfirm:["Confirm cash", "මුදල් ලැබුණු බව තහවුරු කරන්න", "ரொக்கம் பெற்றதை உறுதிசெய்க"],
+ finishRide:["Finish ride", "ගමන අවසන් කරන්න", "பயணத்தை முடிக்கவும்"],
+ pinInstructions:["Enter the four numbers shown on the rider’s phone.", "මගියාගේ දුරකථනයේ පෙන්වන ඉලක්කම් හතර ඇතුළත් කරන්න.", "பயணியின் தொலைபேசியில் காட்டப்படும் நான்கு இலக்கங்களை உள்ளிடவும்."],
+ navigatePickup:["Navigate to pickup", "නංවා ගැනීමේ ස්ථානයට මඟ පෙන්වන්න", "ஏற்றும் இடத்திற்கு வழிகாட்டவும்"],
+ navigateStop:["Navigate to next stop", "ඊළඟ නැවතුමට මඟ පෙන්වන්න", "அடுத்த நிறுத்தத்திற்கு வழிகாட்டவும்"],
+ showPin:["Vehicle matches · Show PIN", "වාහනය ගැළපේ · PIN පෙන්වන්න", "வாகனம் பொருந்துகிறது · PIN எண்ணைக் காட்டு"],
+ hidePin:["Hide PIN", "PIN අංකය සඟවන්න", "PIN எண்ணை மறைக்கவும்"],
+ keepRide:["Keep ride", "ගමන තබා ගන්න", "பயணத்தைத் தொடரவும்"],
+ cancelQuestion:["Why are you cancelling?", "අවලංගු කරන්නේ ඇයි?", "ஏன் ரத்து செய்கிறீர்கள்?"],
+ plansChanged:["Plans changed", "සැලසුම් වෙනස් විය", "திட்டங்கள் மாறின"],
+ longWait:["Wait too long", "බොහෝ වේලාවක් බලා සිටියා", "அதிக நேரம் காத்திருந்தேன்"],
+ wrongPickup:["Wrong pickup", "වැරදි නංවා ගැනීමේ ස්ථානය", "தவறான ஏற்றும் இடம்"],
+ vehicleMismatch:["Vehicle mismatch", "වාහනය නොගැළපේ", "வாகனம் பொருந்தவில்லை"],
+ other:["Other", "වෙනත්", "வேறு காரணம்"],
+ noReceipt:["No cash receipt recorded.", "මුදල් රිසිට්පතක් සටහන් වී නැත.", "ரொக்க ரசீது பதிவாகவில்லை."],
+ credentials:["Check your email and password.", "විද්‍යුත් තැපෑල සහ මුරපදය පරීක්ෂා කරන්න.", "மின்னஞ்சல் மற்றும் கடவுச்சொல்லைச் சரிபார்க்கவும்."],
+ language:['Language','භාෂාව','மொழி'],
+ home:['Home','මුල් පිටුව','முகப்பு'],
+ rides:['Rides','ගමන්','பயணங்கள்'],
+ myRides:['My rides','මගේ ගමන්','எனது பயணங்கள்'],
+ account:['Account','ගිණුම','கணக்கு'],
+ earnings:['Earnings','ඉපැයීම්','வருமானம்'],
+ back:['Back','ආපසු','பின்னால்'],
+ signIn:['Sign in','පිවිසෙන්න','உள்நுழைக'],
+ signOut:['Sign out','ඉවත් වන්න','வெளியேறு'],
+ email:['Email','විද්‍යුත් තැපෑල','மின்னஞ்சல்'],
+ password:['Password','මුරපදය','கடவுச்சொல்'],
+ showPassword:['Show password','මුරපදය පෙන්වන්න','கடவுச்சொல்லைக் காட்டு'],
+ hidePassword:['Hide password','මුරපදය සඟවන්න','கடவுச்சொல்லை மறை'],
+ continue:['Continue','ඉදිරියට','தொடரவும்'],
+ signingIn:['Signing in…','පිවිසෙමින්…','உள்நுழைகிறது…'],
+ signInPrompt:['Sign in to your account.','ඔබේ ගිණුමට පිවිසෙන්න.','உங்கள் கணக்கில் உள்நுழைக.'],
+ riderWelcome:['Book a ride','ගමනක් වෙන්කරන්න','பயணத்தைப் பதிவு செய்யுங்கள்'],
+ driverWelcome:['Drive with Yamu','Yamu සමඟ ධාවනය කරන්න','Yamu உடன் ஓட்டுங்கள்'],
+ whereTo:['Where to?','කොහෙද යන්නේ?','எங்கே செல்ல வேண்டும்?'],
+ searchOrMap:['Search or select on map','සොයන්න හෝ සිතියමෙන් තෝරන්න','தேடுங்கள் அல்லது வரைபடத்தில் தேர்ந்தெடுங்கள்'],
+ plan:['Plan your ride','ගමන සැලසුම් කරන්න','பயணத்தைத் திட்டமிடுங்கள்'],
+ schedule:['Schedule ride','ගමන කලින් වෙන්කරන්න','பயணத்தை முன்பதிவு செய்யுங்கள்'],
+ confirm:['Confirm your ride','ගමන තහවුරු කරන්න','பயணத்தை உறுதிசெய்யுங்கள்'],
+ vehicle:['Choose a vehicle','වාහනයක් තෝරන්න','வாகனத்தைத் தேர்ந்தெடுங்கள்'],
+ drive:['Drive','ධාවනය','ஓட்டுங்கள்'],
+ verification:['Driver & vehicle','රියදුරු සහ වාහනය','ஓட்டுநர் மற்றும் வாகனம்'],
+ requested:['Waiting for a driver','රියදුරෙකු සොයමින්','ஓட்டுநருக்காகக் காத்திருக்கிறது'],
+ assigned:['Driver assigned','රියදුරෙකු පවරා ඇත','ஓட்டுநர் நியமிக்கப்பட்டார்'],
+ arrived:['At pickup','නංවා ගැනීමේ ස්ථානයේ','ஏற்றும் இடத்தில்'],
+ in_progress:['On the way','ගමන අතරතුර','பயணம் நடைபெறுகிறது'],
+ completed:['Ride completed','ගමන අවසන්','பயணம் முடிந்தது'],
+ cancelled:['Ride cancelled','ගමන අවලංගුයි','பயணம் ரத்தானது'],
+} as const;
+export type Message=keyof typeof messages;
+const key='yamu-mobile-language';
+const column={en:0,si:1,ta:2} as const;
+export function translate(language:Language,id:Message,vars?:Record<string,string|number>){
+ return messages[id][column[language]].replace(/\{(\w+)\}/g,(token,key)=>String(vars?.[key]??token));
+}
+let currentLanguage:Language='en';
+export function isEnglish(){return currentLanguage==='en';}
+export function localized(id:Message){return translate(currentLanguage,id);}
+const Context=createContext({language:'en' as Language,t:(id:Message,vars?:Record<string,string|number>):string=>translate('en',id,vars),select:async (_:Language)=>{}});
+export const useLanguage=()=>useContext(Context);
+
+export function LanguageProvider({children}:{children:ReactNode}){
+ const [language,setLanguage]=useState<Language>('en');
+ const [ready,setReady]=useState(false);
+ useEffect(()=>{
+  let current=true;
+  async function restore(){
+   try{
+    const saved=await SecureStore.getItemAsync(key);
+    if(current&&(saved==='si'||saved==='ta'||saved==='en')){currentLanguage=saved;setLanguage(saved);}
+   }catch{/* Default to English when device storage is unavailable. */}
+   finally{if(current)setReady(true);}
+  }
+  void restore();
+  return()=>{current=false;};
+ },[]);
+ async function select(next:Language){
+  await SecureStore.setItemAsync(key,next);
+  currentLanguage=next;setLanguage(next);
+ }
+ return ready?<Context.Provider value={{language,t:(id,vars)=>translate(language,id,vars),select}}>{children}</Context.Provider>:null;
+}
