@@ -1,7 +1,7 @@
 import {useLanguage} from './Language';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {AccessibilityInfo,Animated,AppState,Pressable,Text,View} from 'react-native';
-import Svg,{Path,Circle} from 'react-native-svg';
+import Svg,{Path,Circle,Defs,LinearGradient,Stop,Rect} from 'react-native-svg';
 
 export type IconName='home'|'route'|'shield'|'user'|'wallet'|'car'|'pin'|'arrow'|'check'|'clock'|'search'|'menu'|'phone'|'message'|'plus'|'close'|'power'|'navigation'|'key'|'receipt'|'alert'|'location';
 const paths:Record<IconName,string>={
@@ -42,4 +42,20 @@ export function RouteSummary({pickup,dropoff}:{pickup:string;dropoff:string}){
 export function locationLabel(value:string,fallback:string){return !value.trim()||/^(unknown|undefined|null)( address)?$/i.test(value.trim())||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(value.trim())?fallback:value;}
 export function Tile({icon,title,subtitle,onPress,disabled}:{icon:IconName;title:string;subtitle?:string;onPress:()=>void;disabled?:boolean}){
   return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
+}
+
+export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title:string;subtitle?:string;children?:ReactNode}){
+  return <Reveal><View style={{overflow:'hidden',borderRadius:26,backgroundColor:'#0B3F36',padding:22,gap:14}}>
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{position:'absolute',inset:0}}>
+      <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+        <Defs><LinearGradient id="heritage" x1="0%" y1="0%" x2="100%" y2="100%"><Stop offset="0" stopColor="#082E27"/><Stop offset="1" stopColor="#1F836C"/></LinearGradient></Defs>
+        <Rect width={400} height={220} fill="url(#heritage)"/>
+        {[0,1,2,3,4].map(line=><Path key={line} d={`M-16 ${36+line*36} Q82 ${-6+line*36} 177 ${38+line*36} T423 ${28+line*36}`} stroke="#FFD670" strokeOpacity={0.19} fill="none"/>)}
+      </Svg>
+    </View>
+    <View style={{alignSelf:'flex-start',padding:11,borderRadius:15,backgroundColor:'#FFB82E'}}><Icon name={icon} size={29}/></View>
+    <Text accessibilityRole="header" style={{fontSize:30,fontWeight:'800',color:'white'}}>{title}</Text>
+    {subtitle&&<Text style={{fontSize:16,color:'#F0F7F2'}}>{subtitle}</Text>}
+    {children}
+  </View></Reveal>;
 }

@@ -1,6 +1,6 @@
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
-import {Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
+import {HeritageHero,Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
@@ -290,7 +290,9 @@ function Rider() {
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
         setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
       })}/>
-      {!areaPicker&&<Reveal><View style={{backgroundColor:'#123e37',padding:18,borderRadius:24,gap:14}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:'#ffffff1a',padding:12,borderRadius:16}}><Icon name="car" size={34} color="#ffca55"/></View><View style={{flex:1}}><Text style={{fontSize:23,fontWeight:'800',color:'white'}}>{t('riderWelcome')}</Text></View></View><Tile icon="search" title={t('whereTo')} subtitle={t('searchOrMap')} disabled={busy||stale||!mapAreas.length} onPress={begin}/></View></Reveal>}
+      {!areaPicker&&<HeritageHero icon="car" title={t('riderWelcome')}>
+        <Tile icon="search" title={t('whereTo')} subtitle={t('searchOrMap')} disabled={busy||stale||!mapAreas.length} onPress={begin}/>
+      </HeritageHero>}
       {areaPicker&&<><Text style={styles.heading}>Choose your service area</Text>{mapAreas.map(item=><Tile key={item.id} icon="pin" title={item.pickup} subtitle="Choose any supported pickup and destination" disabled={busy||stale} onPress={()=>{setAreaId(item.id);setAreaPicker(false);}}/>)}</>}
       {!mapAreas.length&&<Text style={styles.muted}>{loaded?'Map booking is currently unavailable.':'Checking service coverage…'}</Text>}
       {!areaPicker&&routes.filter(route=>!route.center).map(route=><Tile key={route.id} icon="route" title={route.pickup+' → '+route.dropoff} subtitle="Fixed fare service" disabled={busy||stale} onPress={()=>{categoryRoute.current=route.id;setChooseCategory(true);}}/>)}

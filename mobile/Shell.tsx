@@ -1,7 +1,7 @@
 import {Referrals} from './Referrals';
-import {languages,useLanguage} from './Language';
+import {languages,useLanguage,type Message} from './Language';
 import {HistoryList} from './History';
-import {Icon,Reveal,type IconName} from './Design';
+import {Icon,HeritageHero,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,14 +10,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { auth, fare, type Trip } from './client';
 
-const colors = { ink: '#172b27', teal: '#123e37', amber: '#f7bf48', paper: '#f5f7f6', muted: '#536761' };
+const colors = { ink: '#102A24', teal: '#0B3F36', amber: '#FFB82E', paper: '#F5F1E6', muted: '#43615A' };
 export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
   header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 40, height: 40, borderRadius: 9 },
   brand: { color: 'white', fontSize: 21, fontWeight: '800', flex: 1 },
   page: { padding: 18, gap: 14, paddingBottom: 28 },
-  card: { padding: 17, borderWidth: 1, borderColor: '#dae3d9', borderRadius: 22, backgroundColor: 'white', gap: 12 },
+  card: { padding: 17, borderWidth: 1, borderColor: '#E0D9C8', borderRadius: 22, backgroundColor: 'white', gap: 12 },
   title: { fontSize: 31, lineHeight: 37, fontWeight: '800', color: colors.ink, letterSpacing: -1.4 },
   heading: { fontSize: 20, fontWeight: '700', color: colors.ink },
   body: { fontSize: 16, color: colors.ink },
@@ -28,7 +28,7 @@ export const styles = StyleSheet.create({
   passwordInput: { paddingRight: 54 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 15, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:10 },
-  secondary: { backgroundColor: '#e8f0ed' },
+  secondary: { backgroundColor: '#F2EDE1' },
   disabled: { opacity: .5 },
   buttonText: { fontWeight: '700', color: colors.ink, fontSize: 18, textAlign:'center',flexShrink:1 },
   pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontWeight: '800' },
@@ -60,22 +60,29 @@ const receiptStyles = StyleSheet.create({
   panel: { padding: 14, gap: 6, borderRadius: 12, backgroundColor: '#e7f4ed' },
 });
 
+const tour: ReadonlyArray<{icon:IconName;title:Message}> = [
+  {icon:'route',title:'tourRoute'},
+  {icon:'car',title:'tourFare'},
+  {icon:'key',title:'tourPin'},
+];
+
 export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
   const {t,language,select}=useLanguage();
   const [languageBusy,setLanguageBusy]=useState(false);
   const [languageError,setLanguageError]=useState(false);
   const languagePicker=<View style={styles.card}>
     <Text style={styles.heading}>{t('language')}</Text>
-    {(Object.keys(languages) as (keyof typeof languages)[]).map(code=>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(languages) as (keyof typeof languages)[]).map(code=>
       <Pressable key={code} accessibilityRole="radio" accessibilityState={{checked:language===code,disabled:languageBusy}}
         disabled={languageBusy} onPress={async()=>{setLanguageBusy(true);setLanguageError(false);try{await select(code);}catch{setLanguageError(true);}finally{setLanguageBusy(false);}}}
-        style={{padding:12,borderRadius:10,backgroundColor:language===code?'#e1f0e9':'white'}}>
+        style={{padding:12,borderRadius:10,backgroundColor:language===code?'#FFE3A4':'white'}}>
         <Text style={styles.body}>{languages[code]}</Text>
-      </Pressable>)}
+      </Pressable>)}</View>
     {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
   </View>;
 
   const { access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
+  const [tourStep,setTourStep]=useState<number>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -107,7 +114,13 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
-      : access === 'locked' ? <View style={styles.card}>
+      : access === 'login' && tourStep!==undefined ? <>
+        <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(tour[tourStep].title)} subtitle={`${tourStep+1} / ${tour.length}`}/>
+        <Button label={t(tourStep===tour.length-1?'signIn':'next')} onPress={()=>setTourStep(tourStep===tour.length-1?undefined:tourStep+1)}/>
+        {tourStep>0&&<Button secondary label={t('back')} onPress={()=>setTourStep(tourStep-1)}/>}
+        {tourStep<tour.length-1&&<Button secondary label={t('signIn')} onPress={()=>setTourStep(undefined)}/>}
+        {languagePicker}
+      </> : access === 'locked' ? <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>Welcome back</Text>
         <Text style={styles.body}>{label ? 'Unlock to continue your ride.' : 'Biometrics unavailable. Sign in with your password to reset unlock.'}</Text>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
@@ -135,11 +148,11 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
         <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);void signOut();}} /></View><Button secondary label={t('back')} onPress={()=>setAccount(false)}/></ScrollView></SafeAreaView></Modal>
       </> : <>
-        <Reveal><View style={{padding:20,borderRadius:22,backgroundColor:'#e6f0eb',gap:10}}><Icon name={role==='rider'?'car':'route'} size={40}/><Text accessibilityRole="header" style={styles.title}>{t(role==='rider'?'riderWelcome':'driverWelcome')}</Text><Text style={styles.muted}>{t('signInPrompt')}</Text></View></Reveal>
+        <HeritageHero icon={role==='rider'?'car':'route'} title={t(role==='rider'?'riderWelcome':'driverWelcome')}/>
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
           <Text style={styles.body}>{t('email')}</Text>
-          <TextInput accessibilityLabel={t('email')} autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
+          <TextInput accessibilityLabel={t('email')} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
           <Text style={styles.body}>{t('password')}</Text>
           <View style={styles.passwordRow}>
             <TextInput accessibilityLabel={t('password')} autoComplete="current-password"
@@ -159,10 +172,11 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           <Button label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
         </View>
+        <Button secondary icon="route" label={t('howItWorks')} onPress={()=>setTourStep(0)}/>
         {languagePicker}
       </>}
     </ScrollView>
-    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides',  'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={t(item==='rides'?'myRides':item)} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#e1f0e9':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{t(item)}</Text></Pressable>;})}</View></SafeAreaView>}
+    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:'white',borderTopWidth:1,borderColor:'#dce6e1'}}><View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:8,gap:4}}>{(['home','rides',  'account'] as const).map(item=>{const icon:IconName=item==='home'?'home':item==='rides'?'route':item==='account'?'user':'wallet';const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;return <Pressable key={item} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={t(item==='rides'?'myRides':item)} onPress={()=>{if(item==='home'){setSection(undefined);setAccount(false);scroll.current?.scrollTo({y:0,animated:false});}else if(item==='account')setAccount(true);else setSection(item);}} style={{flex:1,minHeight:58,borderRadius:15,backgroundColor:selected?'#FFE3A4':'white',alignItems:'center',justifyContent:'center',padding:5,gap:3}}><Icon name={icon} size={25}/><Text style={{fontSize:14,fontWeight:'700',color:'#173e38',textAlign:'center'}}>{t(item)}</Text></Pressable>;})}</View></SafeAreaView>}
     {access==='ready'&&section&&<Modal visible={true} animationType="slide" onRequestClose={()=>setSection(undefined)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} onPress={()=>setSection(undefined)} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:54}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View><Text style={styles.title}>{t(section==='rides'?'myRides':'earnings')}</Text></Pressable>{section==='rides'?<HistoryList/>:null}</ScrollView></SafeAreaView></Modal>}
     {hidden && <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.teal}]} />}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
