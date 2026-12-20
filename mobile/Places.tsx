@@ -8,12 +8,13 @@ type Place = Point & { id: string; label: string | null };
 type List = { enabled: boolean; days: number; saved: Place[]; recent: Place[] };
 type Props = {
   routeId: string; pickup?: Point; dropoff?: Point; disabled: boolean;
-  choose: (point: Point, key: 'pickup' | 'dropoff') => void;
+  standalone?: boolean;
+  choose?: (point: Point, key: 'pickup' | 'dropoff') => void;
 };
 const coordinates = (p: Point) => p.latitude.toFixed(5) + ', ' + p.longitude.toFixed(5);
 
-export function Places({routeId, pickup, dropoff, disabled, choose}: Props) {
-  const [open, toggle] = useState(false);
+export function Places({routeId, pickup, dropoff, disabled, choose, standalone=false}: Props) {
+  const [open, toggle] = useState(standalone);
   const [data, setData] = useState<List>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,7 +58,7 @@ export function Places({routeId, pickup, dropoff, disabled, choose}: Props) {
     {selected === p.id && <>
       {!!p.label && <Text style={styles.muted}>{coordinates(p)}</Text>}
       {data?.enabled && <>
-        {(['pickup','dropoff'] as const).map(key => <Button key={key} disabled={blocked}
+        {choose&&(['pickup','dropoff'] as const).map(key => <Button key={key} disabled={blocked}
           label={key === 'pickup' ? 'Use as pickup' : 'Use as drop-off'} onPress={() => {
             choose({latitude:p.latitude,longitude:p.longitude}, key);
             reset();
@@ -71,8 +72,8 @@ export function Places({routeId, pickup, dropoff, disabled, choose}: Props) {
     </>}
   </View>;
   return <>
-    <Button secondary disabled={disabled || (busy && !!data)} label={open ? 'Close places' : 'Saved & recent places'}
-      onPress={() => {reset();toggle(!open);}} />
+    {!standalone&&<Button secondary disabled={disabled || (busy && !!data)} label={open ? 'Close places' : 'Saved & recent places'}
+      onPress={() => {reset();toggle(!open);}} />}
     {open && <View style={styles.card}>
       {busy && <Text style={styles.muted}>Updating places…</Text>}
       {data && <>
@@ -94,7 +95,7 @@ export function Places({routeId, pickup, dropoff, disabled, choose}: Props) {
           <Button secondary disabled={busy} label="Cancel" onPress={reset} />
         </> : <>
           <Text style={styles.heading}>Saved in this area</Text>
-          {data.enabled && !pickup && !dropoff && <Text style={styles.muted}>Tap the map first to save Home, Work or a favourite.</Text>}
+          {!standalone && data.enabled && !pickup && !dropoff && <Text style={styles.muted}>Tap the map first to save Home, Work or a favourite.</Text>}
           {data.enabled && pickup && <Button disabled={blocked} label="Save pickup" onPress={() => edit({point:pickup,label:''})} />}
           {data.enabled && dropoff && <Button disabled={blocked} label="Save drop-off" onPress={() => edit({point:dropoff,label:''})} />}
           {data.saved.map(row)}

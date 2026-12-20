@@ -1,3 +1,4 @@
+import {palette} from './HeritageAssets';
 import { useEffect, useRef } from 'react';
 import { Platform, View, Text } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
@@ -18,10 +19,10 @@ export function GoogleMap({center,pickup,dropoff,driver,stops=[],choose,follow=f
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
       mapType="standard" accessibilityLabel="Google Maps">
-      {pickup && <Marker coordinate={pickup} title="Pickup" pinColor="#104b41"/>}
-      {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor="#db9e19"/>)}
-      {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor="#af4e18"/>}
-      {driver && <Marker coordinate={driver} title="Driver" pinColor="#ffbc36"/>}
+      {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
+      {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
+      {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
+      {driver && <Marker coordinate={driver} title="Driver" pinColor={palette['map-car-roof']}/>}
     </MapView>
     <Text style={{backgroundColor:'white',textAlign:'center',fontSize:12}}>Google Maps · {driver?'Driver location':'Pickup and drop-off'}</Text>
   </View>;
