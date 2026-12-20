@@ -12,7 +12,8 @@ import { fare, request, statusLabel, type Trip } from './client';
 import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shell';
 
 type Route = Area & { dropoff: string };
-type Quote = Route & { stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
+type Category={code:string;name:string;seats:number;multiplier:number};
+type Quote = Route & { categoryName?:string;categoryCode?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const [error, setError] = useState('');
@@ -110,6 +111,9 @@ function Rider() {
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
   const [areaId, setAreaId] = useState<string>();
+  const [categories,setCategories]=useState<Category[]>([]);
+  const [chooseCategory,setChooseCategory]=useState(false);
+  const categoryRoute=useRef<string|undefined>(undefined);
   const [draft,setDraft]=useState<RideDraft>();
   const mapAreas=routes.filter(item=>item.center);
   const [areaPicker,setAreaPicker]=useState(false);
@@ -137,15 +141,17 @@ function Rider() {
         }
       } else {
         const started = revision.current;
-        const [active, available, reservations] = await Promise.all([
+        const [active, available, reservations, vehicleCategories] = await Promise.all([
           request<{ trip: Trip | null }>('trips/active', undefined, signal),
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
+          request<Category[]>('categories',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip) apply(active.trip);
           if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
+          if(vehicleCategories)setCategories(vehicleCategories);
         }
       }
       if (!signal.aborted) { setLoaded(true); setStale(false); }
@@ -164,19 +170,20 @@ function Rider() {
     if(busy)return;
     setError('');
     if(later){setLater(false);return;}
-    if(quote){setQuote(undefined);return;}
+    if(quote){setQuote(undefined);setChooseCategory(true);return;}
+    if(chooseCategory){setChooseCategory(false);return;}
     if(areaId){setAreaId(undefined);setDraft(undefined);setAreaPicker(mapAreas.length>1);return;}
     setAreaPicker(false);
   }
   useEffect(()=>{
-    if(trip||(!areaId&&!quote&&!areaPicker))return;
+    if(trip||(!areaId&&!quote&&!areaPicker&&!chooseCategory))return;
     const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
     return()=>subscription.remove();
-  },[trip,areaId,quote,later,areaPicker,busy]);
-  const planning=!trip&&(!!areaId||!!quote||areaPicker);
+  },[trip,areaId,quote,later,areaPicker,busy,chooseCategory]);
+  const planning=!trip&&(!!areaId||!!quote||areaPicker||chooseCategory);
   function begin(){setError('');setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
   return <>
-    {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?'Schedule ride':quote?'Confirm your ride':'Plan your ride'}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?statusLabel[trip.status]:'Where to?'}</Text></Reveal>}
+    {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?'Schedule ride':quote?'Confirm your ride':chooseCategory?'Choose a vehicle':'Plan your ride'}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?statusLabel[trip.status]:'Where to?'}</Text></Reveal>}
 
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -185,6 +192,7 @@ function Rider() {
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
+      {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
       {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
@@ -203,6 +211,7 @@ function Rider() {
       {['completed','cancelled'].includes(trip.status) && <Button icon="car" label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
+      <Text style={styles.heading}>{quote.categoryName??"Standard taxi"}</Text>
       {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
       {quote.durationSeconds!=null && <Text style={styles.muted}>Estimated travel time · {Math.ceil(quote.durationSeconds/60)} min</Text>}
       {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
@@ -216,11 +225,20 @@ function Rider() {
         })}/> : <>
       {quote.schedule && <Button icon="clock" secondary label="Book for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
       <Button icon="car" label={busy ? 'Requesting…' : 'Book taxi'} disabled={busy || stale} onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id })))} />
-      <Button secondary label="Choose another route" disabled={busy} onPress={() => {setQuote(undefined);setError('');}} />
+      <Button secondary label="Change vehicle" disabled={busy} onPress={back}/>
       </>}
-    </View> : area?.center ? <>
+    </View> : chooseCategory ? <>
+      <Text style={styles.muted}>Choose a vehicle for your ride.</Text>
+      {categories.map(c=><Tile key={c.code} icon="car" title={c.name} subtitle={c.seats+' passengers · '+c.multiplier+'% of standard fare'} disabled={busy||stale} onPress={()=>void action(async()=>{
+        const routeId=categoryRoute.current;
+        if(area?.center&&draft?.pins.pickup&&draft.pins.dropoff)setQuote(await request<Quote>('map-quotes',{routeId:area.id,categoryCode:c.code,pickup:draft.pins.pickup,dropoff:draft.pins.dropoff,stops:draft.stops,...draft.labels}));
+        else if(routeId)setQuote(await request<Quote>('quotes',{routeId,categoryCode:c.code}));
+        setChooseCategory(false);
+      })}/>)}
+      {!categories.length&&<Text style={styles.error}>No vehicle categories available. Try again shortly.</Text>}
+    </> : area?.center ? <>
       <PinMap key={area.id} area={{...area,center:area.center}} disabled={busy || stale} initial={draft} onDraft={setDraft}
-        quote={(pickup,dropoff,stops,labels)=>void action(async()=>setQuote(await request<Quote>('map-quotes',{routeId:area.id,pickup,dropoff,stops,...labels})))} />
+        quote={(pickup,dropoff,stops,labels)=>{setDraft({pins:{pickup,dropoff},stops,labels});categoryRoute.current=undefined;setChooseCategory(true);}} />
       <Button secondary label="Back" disabled={busy} onPress={back}/>
     </> : <>
       <Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
@@ -229,7 +247,7 @@ function Rider() {
       {!areaPicker&&<Reveal><View style={{backgroundColor:'#123e37',padding:18,borderRadius:24,gap:14}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:'#ffffff1a',padding:12,borderRadius:16}}><Icon name="car" size={34} color="#ffca55"/></View><View style={{flex:1}}><Text style={{fontSize:23,fontWeight:'800',color:'white'}}>Book a taxi</Text></View></View><Tile icon="search" title="Where are you going?" subtitle="Search or select on map" disabled={busy||stale||!mapAreas.length} onPress={begin}/></View></Reveal>}
       {areaPicker&&<><Text style={styles.heading}>Choose your service area</Text>{mapAreas.map(item=><Tile key={item.id} icon="pin" title={item.pickup} subtitle="Choose any supported pickup and destination" disabled={busy||stale} onPress={()=>{setAreaId(item.id);setAreaPicker(false);}}/>)}</>}
       {!mapAreas.length&&<Text style={styles.muted}>{loaded?'Map booking is currently unavailable.':'Checking service coverage…'}</Text>}
-      {!areaPicker&&routes.filter(route=>!route.center).map(route=><Tile key={route.id} icon="route" title={route.pickup+' → '+route.dropoff} subtitle="Fixed fare service" disabled={busy||stale} onPress={()=>void action(async()=>setQuote(await request<Quote>('quotes',{routeId:route.id})))}/>)}
+      {!areaPicker&&routes.filter(route=>!route.center).map(route=><Tile key={route.id} icon="route" title={route.pickup+' → '+route.dropoff} subtitle="Fixed fare service" disabled={busy||stale} onPress={()=>{categoryRoute.current=route.id;setChooseCategory(true);}}/>)}
 
     </>}
     {!planning&&<Safety tripId={trip&&['assigned','arrived','in_progress'].includes(trip.status)?trip.id:undefined}/>}
