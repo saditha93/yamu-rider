@@ -1,3 +1,4 @@
+import {Referrals} from './Referrals';
 import {languages,useLanguage} from './Language';
 import {HistoryList} from './History';
 import {Icon,Reveal,type IconName} from './Design';
@@ -48,6 +49,7 @@ export function CashReceipt({ trip }: { trip: Trip }) {
   const {t}=useLanguage();
   if (!trip.cashRecordedAt) return <Text style={styles.error}>{t('noReceipt')}</Text>;
   return <View style={receiptStyles.panel}>
+    {!!trip.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(trip.originalFareMinor??trip.fareMinor)} · {t('discount')} {fare(trip.discountMinor)}</Text>}
     <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>{t('cashReceived')} · {fare(trip.fareMinor)}</Text></View>
     <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
     <Text selectable style={styles.muted}>{t('receipt')} #{trip.id.slice(0, 12).toUpperCase()}</Text>
@@ -127,7 +129,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button secondary label={t('signOut')} onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         {children}
-        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>{t('account')}</Text>{languagePicker}<View style={styles.card}><RideAlerts role={role}/>
+        <Modal visible={account} animationType="slide" onRequestClose={()=>setAccount(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.paper}}><ScrollView contentContainerStyle={styles.page}><Text style={styles.title}>{t('account')}</Text>{languagePicker}<Referrals/><View style={styles.card}><RideAlerts role={role}/>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}

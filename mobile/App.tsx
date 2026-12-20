@@ -15,7 +15,7 @@ import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shel
 
 type Route = Area & { dropoff: string };
 type Category={code:string;name:string;seats:number;multiplier:number};
-type Quote = Route & { categoryName?:string;categoryCode?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
+type Quote = Route & { originalFareMinor?:number;discountMinor?:number;promotionCode?:string|null; categoryName?:string;categoryCode?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const {t}=useLanguage();
@@ -120,6 +120,7 @@ function Rider() {
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
+  const [promo,setPromo]=useState('');
   const [guestName, setGuestName] = useState<string>();
   const [areaId, setAreaId] = useState<string>();
   const [categories,setCategories]=useState<Category[]>([]);
@@ -218,6 +219,7 @@ function Rider() {
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
       <PickupWait trip={trip} disabled={busy||stale}/>
+      {!!trip.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(trip.originalFareMinor??trip.fareMinor)} · {t('discount')} {fare(trip.discountMinor)}</Text>}
       {!!trip.waitingMinor&&<Text style={styles.body}>{t('waitIncluded')} · {fare(trip.waitingMinor)}</Text>}
       {!!trip.cancellationMinor&&<Text style={styles.body}>{t('cancellationFee')} · {fare(trip.cancellationMinor)} · {t('uncollected')}</Text>}
 
@@ -246,6 +248,12 @@ function Rider() {
       {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
       <Text style={styles.body}>{fare(quote.fareMinor)} · {t('cashAtDropoff')}</Text>
       <Text style={styles.muted}>Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</Text>
+      {!later&&<>
+        <Text style={styles.heading}>{t('promo')}</Text>
+        <TextInput accessibilityLabel={t('promo')} style={styles.input} value={promo} onChangeText={setPromo} autoCapitalize="characters" maxLength={24} editable={!busy}/>
+        <Button secondary label={t('applyPromo')} disabled={busy||stale||!promo.trim()} onPress={()=>void action(async()=>{const applied=await request<Partial<Quote>>('promotions/preview',{quoteId:quote.id,code:promo});setQuote({...quote,...applied});})}/>
+        {!!quote.discountMinor&&<><Text style={styles.body}>{t('originalFare')} {fare(quote.originalFareMinor??quote.fareMinor)} · {t('discount')} {fare(quote.discountMinor)}</Text><Button secondary label={t('removePromo')} disabled={busy||stale} onPress={()=>void action(async()=>{const applied=await request<Partial<Quote>>('promotions/preview',{quoteId:quote.id,code:null});setQuote({...quote,...applied});setPromo('');})}/></>}
+      </>}
       {later && quote.schedule ? <SchedulePicker window={quote.schedule} disabled={busy || stale}
         back={()=>{setLater(false);setError('');}}
         submit={pickupAt=>void action(async()=>{
@@ -260,9 +268,9 @@ function Rider() {
           maxLength={60} editable={!busy} value={guestName} onChangeText={setGuestName} />
         <Text style={styles.muted}>You’ll receive trip updates. Share the car details and pickup PIN with your passenger. They pay cash.</Text>
       </>}
-      {guestName === undefined && quote.schedule && <Button icon="clock" secondary label={t('bookLater')} disabled={busy || stale} onPress={()=>setLater(true)}/>}
+      {guestName === undefined && !quote.discountMinor && quote.schedule && <Button icon="clock" secondary label={t('bookLater')} disabled={busy || stale} onPress={()=>setLater(true)}/>}
       <Button icon="car" label={busy ? 'Requesting…' : t('book')} disabled={busy || stale || (guestName !== undefined && guestName.trim().length < 2)}
-        onPress={() => void action(async () => {const booked=await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim(), additionalRide:additional.current });additional.current=false;apply(booked);})} />
+        onPress={() => void action(async () => {const booked=await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim(), additionalRide:additional.current,discountMinor:quote.discountMinor??0 });additional.current=false;apply(booked);})} />
       <Button secondary label="Change vehicle" disabled={busy} onPress={back}/>
       </>}
     </View> : chooseCategory ? <>

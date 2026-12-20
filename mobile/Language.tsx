@@ -4,6 +4,16 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ promo:['Promo code','ප්‍රවර්ධන කේතය','விளம்பரக் குறியீடு'],
+ originalFare:['Original fare','මුල් ගාස්තුව','அசல் கட்டணம்'],
+ discount:['Discount','වට්ටම','தள்ளுபடி'],
+ applyPromo:['Apply code','කේතය යොදන්න','குறியீட்டைப் பயன்படுத்தவும்'],
+ removePromo:['Remove discount','වට්ටම ඉවත් කරන්න','தள்ளுபடியை அகற்றவும்'],
+ referrals:['Referral rewards','යොමු කිරීමේ ත්‍යාග','பரிந்துரை வெகுமதிகள்'],
+ referralCode:['Referral code','යොමු කිරීමේ කේතය','பரிந்துரைக் குறியீடு'],
+ platformCredit:['Platform-funded discounts','Yamu විසින් ගෙවන වට්ටම්','Yamu நிதியளிக்கும் தள்ளுபடிகள்'],
+ platformOwes:['Platform owes driver','Yamu රියදුරාට ගෙවිය යුතු මුදල','Yamu ஓட்டுநருக்குச் செலுத்த வேண்டியது'],
+
  book:["Book taxi", "ටැක්සිය වෙන්කරන්න", "டாக்ஸி பதிவு செய்யுங்கள்"],
  bookLater:["Book for later", "පසුවට වෙන්කරන්න", "பின்னர் முன்பதிவு செய்யுங்கள்"],
  cancelRide:["Cancel ride", "ගමන අවලංගු කරන්න", "பயணத்தை ரத்து செய்யுங்கள்"],

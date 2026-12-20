@@ -71,6 +71,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 }
 
 export type Trip = {
+  originalFareMinor?:number;discountMinor?:number;promotionCode?:string;
   guestName?: string;
   arrivedAt?:string;
   pickupPolicy?:{free_minutes:number;no_show_minutes:number;wait_minor:number;cancel_minor:number};
