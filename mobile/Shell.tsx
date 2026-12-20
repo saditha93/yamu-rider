@@ -17,28 +17,28 @@ const colors = { ink: palette.ink, teal: palette['brand-primary'], amber: palett
 export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
   header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brand: { color: 'white', fontSize: 21, fontWeight: '800', flex: 1 },
+  brand: { color: 'white', fontSize: 21, fontFamily: 'Fraunces_800ExtraBold', flex: 1 },
   page: { padding: 18, gap: 14, paddingBottom: 28 },
-  card: { padding: 17, borderWidth: 1, borderColor: '#E0D9C8', borderRadius: 22, backgroundColor: 'white', gap: 12 },
-  title: { fontSize: 31, lineHeight: 37, fontWeight: '800', color: colors.ink, letterSpacing: -1.4 },
-  heading: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 16, color: colors.ink },
-  muted: { fontSize: 15, color: colors.muted },
-  error: { fontSize: 15, color: '#752e27' },
-  input: { minHeight: 56, borderWidth: 1, borderColor: '#9bac9e', paddingHorizontal: 14, borderRadius: 11, fontSize: 16, color: colors.ink, backgroundColor: 'white' },
+  card: { padding: 17, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: 'white', gap: 12 },
+  title: { fontSize: 31, lineHeight: 37, fontFamily: 'Fraunces_800ExtraBold', color: colors.ink, letterSpacing: -1.4 },
+  heading: { fontSize: 20, fontFamily: 'Fraunces_700Bold', color: colors.ink },
+  body: { fontSize: 16, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink },
+  muted: { fontSize: 15, fontFamily: 'PlusJakartaSans_400Regular', color: colors.muted },
+  error: { fontSize: 15, fontFamily: 'PlusJakartaSans_500Medium', color: palette.danger },
+  input: { minHeight: 56, borderWidth: 1, borderColor: palette['border-strong'], paddingHorizontal: 14, borderRadius: 11, fontSize: 16, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink, backgroundColor: 'white' },
   passwordRow: { position: 'relative' },
   passwordInput: { paddingRight: 54 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 15, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:10 },
+  button: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 18, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:10 },
   secondary: { backgroundColor: '#F2EDE1' },
   disabled: { opacity: .5 },
-  buttonText: { fontWeight: '700', color: colors.ink, fontSize: 18, textAlign:'center',flexShrink:1 },
-  pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontWeight: '800' },
+  buttonText: { fontFamily: 'PlusJakartaSans_700Bold', color: colors.ink, fontSize: 15, textAlign:'center',flexShrink:1 },
+  pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontFamily: 'JetBrainsMono_700Bold' },
 });
 
 export function Button({ label, onPress, disabled, secondary, icon }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean; icon?:IconName }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled}} disabled={disabled}
-    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {opacity:.78}]} onPress={onPress}>
+    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {transform:[{scale:.96}],opacity:.9}]} onPress={onPress}>
     {icon&&<Icon name={icon} size={26}/>}<Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
 }
@@ -145,9 +145,10 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
       : access === 'login' && tourStep!==undefined ? <>
-        <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(tour[tourStep].title)} ><OnboardingArt step={tourStep}/><View style={{flexDirection:'row',justifyContent:'center',gap:7}}>
+        <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(role==='rider'?'riderWelcome':'driverWelcome')} ><OnboardingArt step={tourStep}/><View style={{flexDirection:'row',justifyContent:'center',gap:7}}>
           {tour.map(({title},index)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={t(title)} accessibilityState={{selected:index===tourStep}} onPress={()=>setTourStep(index)} hitSlop={10} style={{width:index===tourStep?26:8,height:8,borderRadius:99,backgroundColor:index===tourStep?colors.amber:'rgba(255,255,255,0.32)'}}/>)}
         </View></HeritageHero>
+        <Reveal duration={230}><Text accessibilityRole="header" style={[styles.heading,{color:colors.teal,fontSize:21}]}>{t(tour[tourStep].title)}</Text></Reveal>
         <Button label={t(tourStep===tour.length-1?'signIn':'next')} onPress={()=>setTourStep(tourStep===tour.length-1?undefined:tourStep+1)}/>
         {tourStep>0&&<Button secondary label={t('back')} onPress={()=>setTourStep(tourStep-1)}/>}
         {tourStep<tour.length-1&&<Button secondary label={t('signIn')} onPress={()=>setTourStep(undefined)}/>}
@@ -222,7 +223,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             setSection(item==='home'||item==='account'?undefined:item);
             scroll.current?.scrollTo({y:0,animated:false});
           }} style={{flex:1,minHeight:48,borderRadius:12,backgroundColor:selected?palette['brand-accent-soft']:palette['bg-surface'],transform:[{translateY:selected?-1:0}],alignItems:'center',justifyContent:'center',padding:5,gap:3}}>
-            <Icon name={icon} size={18} color={color}/><Text style={{fontSize:12,fontWeight:'800',color,textAlign:'center'}}>{t(label)}</Text>
+            <Icon name={icon} size={18} color={color}/><Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color,textAlign:'center'}}>{t(label)}</Text>
           </Pressable>;
         })}
       </View>

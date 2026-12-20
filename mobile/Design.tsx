@@ -88,11 +88,14 @@ export function OnboardingArt({step}:{step:number}){
   const motion=useMotion();
   const dash=useRef(new Animated.Value(34)).current;
   const artwork=illustrations[step];
-  const lane=artwork.match(/<path d="([^"]+)"[^>]+style="animation:yamu-route-flow[^"]+"\/>/);
+  const lane=artwork.match(/<path d="([^"]+)"[^>]+style="animation:yamu-route-flow ([\d.]+)s linear infinite"\/>/);
+  const viewBox=artwork.match(/viewBox="([^"]+)"/)?.[1]??"0 0 260 140";
+  const dashArray=lane?.[0].match(/stroke-dasharray="([^"]+)"/)?.[1]??"7 8";
+  const strokeWidth=Number(lane?.[0].match(/stroke-width="([^"]+)"/)?.[1]??2.6);
   useEffect(()=>{
     dash.setValue(motion?34:0);
     if(!motion||!lane)return;
-    const animation=Animated.loop(Animated.timing(dash,{toValue:0,duration:900,easing:Easing.linear,useNativeDriver:false,isInteraction:false}));
+    const animation=Animated.loop(Animated.timing(dash,{toValue:0,duration:Math.round(Number(lane[2])*1000),easing:Easing.linear,useNativeDriver:false,isInteraction:false}));
     animation.start();
     return()=>animation.stop();
   },[dash,motion,step,!!lane]);
@@ -100,8 +103,8 @@ export function OnboardingArt({step}:{step:number}){
     <View style={{flex:1}}>
       <SvgXml xml={lane?artwork.replace(lane[0],''):artwork} width="100%" height="100%" accessible={false}/>
       {lane&&<View pointerEvents="none" style={{position:'absolute',inset:0}}>
-        <Svg width="100%" height="100%" viewBox="0 0 240 130" accessible={false}>
-          <AnimatedPath d={lane[1]} fill="none" stroke={palette['brand-accent']} strokeWidth={2.5} strokeDasharray="7 7" strokeDashoffset={dash}/>
+        <Svg width="100%" height="100%" viewBox={viewBox} accessible={false}>
+          <AnimatedPath d={lane[1]} fill="none" stroke={palette['brand-accent']} strokeWidth={strokeWidth} strokeDasharray={dashArray} strokeDashoffset={dash}/>
         </Svg>
       </View>}
     </View>
@@ -141,8 +144,8 @@ export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title
     </View>
     <Contours opacity={.32}/>
     <View style={{alignSelf:'flex-start',padding:11,borderRadius:15,backgroundColor:'#FFB82E'}}><Icon name={icon} size={29}/></View>
-    <Text accessibilityRole="header" style={{fontSize:30,fontWeight:'800',color:'white'}}>{title}</Text>
-    {subtitle&&<Text style={{fontSize:16,color:'#F0F7F2'}}>{subtitle}</Text>}
+    <Text accessibilityRole="header" style={{fontSize:30,fontFamily:'Fraunces_800ExtraBold',color:'white'}}>{title}</Text>
+    {subtitle&&<Text style={{fontSize:16,fontFamily:'PlusJakartaSans_400Regular',color:'#F0F7F2'}}>{subtitle}</Text>}
     {children}
   </View></Reveal>;
 }
