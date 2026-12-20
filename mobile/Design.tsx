@@ -125,8 +125,8 @@ export function RouteSummary({pickup,dropoff}:{pickup:string;dropoff:string}){
   return <View style={{gap:10,paddingVertical:5}}>{[{title:t('pickup'),value:pickup,icon:'pin' as const},{title:t('dropoff'),value:dropoff,icon:'route' as const}].map((row,i)=><View key={row.title} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:14,backgroundColor:i?'#fff0ce':'#e5f3ef',alignItems:'center',justifyContent:'center'}}><Icon name={row.icon}/></View><View style={{flex:1}}><Text style={{color:'#536761',fontSize:14,fontWeight:'600'}}>{row.title}</Text><Text style={{color:'#15352f',fontWeight:'700',fontSize:18}}>{row.value===t('currentLocation')?t('currentLocation'):row.value==='Current location'?t('currentLocation'):locationLabel(row.value,i?t('destinationPin'):t('pickupPin'))}</Text></View></View>)}</View>;
 }
 export function locationLabel(value:string,fallback:string){return !value.trim()||/^(unknown|undefined|null)( address)?$/i.test(value.trim())||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(value.trim())?fallback:value;}
-export function Tile({icon,title,subtitle,onPress,disabled}:{icon:IconName;title:string;subtitle?:string;onPress:()=>void;disabled?:boolean}){
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
+export function Tile({icon,title,subtitle,onPress,disabled,accent}:{icon:IconName;title:string;subtitle?:string;accent?:string;onPress:()=>void;disabled?:boolean}){
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:accent?accent+'26':'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28} color={accent}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
 }
 
 export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title:string;subtitle?:string;children?:ReactNode}){
@@ -145,4 +145,29 @@ export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title
     {subtitle&&<Text style={{fontSize:16,color:'#F0F7F2'}}>{subtitle}</Text>}
     {children}
   </View></Reveal>;
+}
+
+export function MapLoading(){
+  const motion=useMotion();
+  const progress=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    if(!motion){progress.setValue(.5);return;}
+    progress.setValue(0);
+    const animation=Animated.loop(Animated.timing(progress,{
+      toValue:1,duration:1150,easing:Easing.linear,useNativeDriver:true,isInteraction:false,
+    }));
+    animation.start();
+    return()=>animation.stop();
+  },[motion,progress]);
+  return <View pointerEvents="none" style={{position:'absolute',inset:0,backgroundColor:palette['map-land'],alignItems:'center',justifyContent:'center',padding:18,gap:12}}>
+    <Contours/>
+    <Icon name="mapPin" size={30}/>
+    <View style={{width:100,height:5,borderRadius:99,overflow:'hidden',backgroundColor:palette['bg-surface-3']}}>
+      <Animated.View style={{width:200,height:5,transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[-200,100]})}]}}>
+        <Svg width={200} height={5}><Defs><LinearGradient id="mapShimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+          <Stop offset=".2" stopColor={palette['bg-surface-3']}/><Stop offset=".5" stopColor={palette['brand-accent']}/><Stop offset=".8" stopColor={palette['bg-surface-3']}/>
+        </LinearGradient></Defs><Rect width={200} height={5} fill="url(#mapShimmer)"/></Svg>
+      </Animated.View>
+    </View>
+  </View>;
 }

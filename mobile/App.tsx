@@ -1,6 +1,6 @@
 import {LanguageProvider,useLanguage} from './Language';
 import {PickupWait} from './PickupWait';
-import {HeritageHero,Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
+import {HeritageHero,Icon,Reveal,type IconName,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
 import { RouteEditor } from './RouteEditor';
@@ -15,6 +15,9 @@ import { Button, CashReceipt, Shell, styles, useForegroundRefresh } from './Shel
 
 type Route = Area & { dropoff: string };
 type Category={code:string;name:string;seats:number;multiplier:number};
+const categoryIcons:Record<string,IconName>={tuk:'tuk',flex:'car',economy:'car',standard:'car',car:'car',van:'van',xl:'van'};
+const categoryAccents:Record<string,string>={tuk:'#10B981',flex:'#0EA5E9',economy:'#0EA5E9',standard:'#FFB82E',car:'#FFB82E',van:'#7C3AED',xl:'#7C3AED'};
+
 type Quote = Route & { originalFareMinor?:number;discountMinor?:number;promotionCode?:string|null; categoryName?:string;categoryCode?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
@@ -275,7 +278,7 @@ function Rider() {
       </>}
     </View> : chooseCategory ? <>
       <Text style={styles.muted}>Choose a vehicle for your ride.</Text>
-      {categories.map(c=><Tile key={c.code} icon="car" title={c.name} subtitle={c.seats+' passengers · '+c.multiplier+'% of standard fare'} disabled={busy||stale} onPress={()=>void action(async()=>{
+      {categories.map(c=><Tile key={c.code} icon={categoryIcons[c.code]??'car'} accent={categoryAccents[c.code]} title={c.name} subtitle={c.seats+' passengers · '+c.multiplier+'% of standard fare'} disabled={busy||stale} onPress={()=>void action(async()=>{
         const routeId=categoryRoute.current;
         if(area?.center&&draft?.pins.pickup&&draft.pins.dropoff)setQuote(await request<Quote>('map-quotes',{routeId:area.id,categoryCode:c.code,pickup:draft.pins.pickup,dropoff:draft.pins.dropoff,stops:draft.stops,...draft.labels}));
         else if(routeId)setQuote(await request<Quote>('quotes',{routeId,categoryCode:c.code}));
