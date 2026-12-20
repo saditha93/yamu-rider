@@ -2,7 +2,7 @@ import { Places } from './Places';
 import {Referrals} from './Referrals';
 import {languages,useLanguage,type Message} from './Language';
 import {HistoryList} from './History';
-import {BrandEmblem,Contours,Icon,HeritageHero,OnboardingArt,Reveal,type IconName} from './Design';
+import {BrandEmblem,Contours,Icon,HeritageBackdrop,HeritageHero,OnboardingArt,Reveal,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -18,6 +18,14 @@ export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
   header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
   brand: { color: 'white', fontSize: 21, fontFamily: 'Fraunces_800ExtraBold', flex: 1 },
+  authHeader: { paddingHorizontal:16,paddingTop:12,paddingBottom:15,borderBottomLeftRadius:24,borderBottomRightRadius:24,overflow:'hidden',gap:10 },
+  authHeaderRow: { flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8 },
+  authTour: { minHeight:44,flexDirection:'row',gap:6,alignItems:'center',paddingHorizontal:9,borderRadius:13,backgroundColor:'rgba(255,255,255,0.14)' },
+  authTourText: { color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12 },
+  authBrand: { flexDirection:'row',alignItems:'center',gap:6 },
+  authBrandText: { color:'white',fontFamily:'Fraunces_700Bold',fontSize:16 },
+  authSegment: { padding:4,borderWidth:1,borderColor:'rgba(255,255,255,0.14)',borderRadius:14,backgroundColor:'rgba(0,0,0,0.22)' },
+  authSegmentLabel: { textAlign:'center',padding:8,borderRadius:10,backgroundColor:colors.amber,color:colors.ink,fontFamily:'PlusJakartaSans_700Bold' },
   page: { padding: 18, gap: 14, paddingBottom: 28 },
   card: { padding: 17, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: 'white', gap: 12 },
   title: { fontSize: 31, lineHeight: 37, fontFamily: 'Fraunces_800ExtraBold', color: colors.ink, letterSpacing: -1.4 },
@@ -140,7 +148,22 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     setPassword('');
   }
   return <SafeAreaProvider><SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.teal }}><KeyboardAvoidingView style={styles.canvas} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <Contours/><StatusBar barStyle="light-content" backgroundColor={colors.teal}/><View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>
+    <Contours/><StatusBar barStyle="light-content" backgroundColor={colors.teal}/>{access==='login'&&auth
+      ? <View style={styles.authHeader}>
+          <HeritageBackdrop/>
+          <View style={styles.authHeaderRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(tourStep===undefined?'howItWorks':'signIn')}
+              onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={styles.authTour}>
+              <Icon name={tourStep===undefined?'route':'x'} size={16} color="white"/>
+              <Text style={styles.authTourText}>{t(tourStep===undefined?'howItWorks':'signIn')}</Text>
+            </Pressable>
+            <View style={styles.authBrand}><BrandEmblem size={26}/><Text style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text></View>
+          </View>
+          {tourStep===undefined&&<View style={styles.authSegment}>
+            <Text style={styles.authSegmentLabel}>{t('signIn')}</Text>
+          </View>}
+        </View>
+      : <View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>}
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
         <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
@@ -185,8 +208,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           {section==='rides'?<HistoryList/>:<PlacesTab/>}
         </Reveal>}
       </> : <>
-        <HeritageHero icon={role==='rider'?'car':'route'} title={t(role==='rider'?'riderWelcome':'driverWelcome')}/>
-        <View style={styles.card}>
+        <Reveal duration={230}><View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
           <Text style={styles.body}>{t('email')}</Text>
           <TextInput accessibilityLabel={t('email')} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
@@ -207,9 +229,8 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             </Pressable>
           </View>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Button label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
-        </View>
-        <Button secondary icon="route" label={t('howItWorks')} onPress={()=>setTourStep(0)}/>
+          <Button icon="lock" label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
+        </View></Reveal>
         {languagePicker}
       </>}
     </ScrollView>

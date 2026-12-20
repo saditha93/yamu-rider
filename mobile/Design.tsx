@@ -132,8 +132,8 @@ export function Tile({icon,title,subtitle,onPress,disabled,accent}:{icon:IconNam
   return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:accent?accent+'26':'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28} color={accent}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
 }
 
-export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title:string;subtitle?:string;children?:ReactNode}){
-  return <Reveal><View style={{overflow:'hidden',borderRadius:32,backgroundColor:'#0B3F36',padding:22,gap:14}}>
+export function HeritageBackdrop(){
+  return <>
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{position:'absolute',inset:0}}>
       <Svg width="100%" height="100%">
         <Defs><LinearGradient id="hero" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -143,6 +143,12 @@ export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title
       </Svg>
     </View>
     <Contours opacity={.32}/>
+  </>;
+}
+
+export function HeritageHero({icon,title,subtitle,children}:{icon:IconName;title:string;subtitle?:string;children?:ReactNode}){
+  return <Reveal><View style={{overflow:'hidden',borderRadius:32,backgroundColor:'#0B3F36',padding:22,gap:14}}>
+    <HeritageBackdrop/>
     <View style={{alignSelf:'flex-start',padding:11,borderRadius:15,backgroundColor:'#FFB82E'}}><Icon name={icon} size={29}/></View>
     <Text accessibilityRole="header" style={{fontSize:30,fontFamily:'Fraunces_800ExtraBold',color:'white'}}>{title}</Text>
     {subtitle&&<Text style={{fontSize:16,fontFamily:'PlusJakartaSans_400Regular',color:'#F0F7F2'}}>{subtitle}</Text>}
