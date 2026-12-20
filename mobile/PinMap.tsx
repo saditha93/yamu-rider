@@ -1,3 +1,4 @@
+import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
 import {Icon,Reveal} from './Design';
 import { GoogleMap, googleMapsEnabled } from './GoogleMap';
@@ -157,10 +158,10 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
   }
   return <View style={{gap:12}}>
     <View style={styles.card}>
-      {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:42,height:42,borderRadius:14,backgroundColor:key==='pickup'?'#e4f2eb':'#fff0ce',alignItems:'center',justifyContent:'center'}}><Icon name={key==='pickup'?'pin':'route'} size={25}/></View>
-        <View style={{flex:1}}><Text style={{fontSize:13,fontWeight:'700',color:'#526b62'}}>{key==='pickup'?t('pickup'):t('destination')}</Text>
+      {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
+        <View style={{flex:1,minWidth:0,paddingHorizontal:10,paddingVertical:8,borderWidth:1.5,borderColor:editing&&active===key?palette['brand-primary']:palette.border,borderRadius:11,backgroundColor:palette['bg-surface']}}><Text style={{fontSize:13,fontWeight:'700',color:palette['ink-secondary']}}>{key==='pickup'?t('pickup'):t('destination')}</Text>
           {editing&&active===key?<TextInput ref={input} autoFocus accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} value={query} onChangeText={setQuery} placeholder={key==='pickup'?t('choosePickup'):t('whereTo')} placeholderTextColor="#657873" maxLength={160} editable={!disabled} style={[styles.input,{borderWidth:0,paddingHorizontal:0,minHeight:42,fontWeight:'600'}]}/>:<Pressable accessibilityRole="button" accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} disabled={disabled||locating} onPress={()=>startEdit(key)} style={{minHeight:42,justifyContent:'center'}}><Text style={[styles.body,{fontWeight:'700',fontSize:18}]}>{pins[key]?(labels[key+'Label' as keyof typeof labels]??t('selectedMap')):key==='pickup'?t('choosePickup'):t('whereTo')}</Text></Pressable>}
-        </View>{editing&&active===key?<Pressable accessibilityRole="button" accessibilityLabel={t('closeSearch')} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}} style={{padding:10}}><Icon name="close"/></Pressable>:<Icon name={pins[key]?'check':'search'}/>}</View>)}
+        </View>{editing&&active===key?<Pressable accessibilityRole="button" accessibilityLabel={t('closeSearch')} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}} style={{padding:10}}><Icon name="close"/></Pressable>:<Icon name={key==='dropoff'?'navigation':'search'} size={18}/>}</View>)}
       <Button secondary icon="swap" label={t('swapRoute')} disabled={disabled||locating||!pins.pickup||!pins.dropoff} onPress={swapRoute}/>
       <Button secondary icon="location" label={locating?t('locating'):t('useLocation')} disabled={disabled||locating} onPress={()=>void locate()}/>
     </View>

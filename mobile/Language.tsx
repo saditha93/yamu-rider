@@ -4,6 +4,9 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ chatGate:['I am at the main gate','මම ප්‍රධාන ගේට්ටුව අසල','நான் பிரதான வாயிலில் இருக்கிறேன்'],
+ chatWait:['2 mins please','විනාඩි 2ක් ඉන්න','2 நிமிடங்கள் காத்திருங்கள்'],
+ chatComing:['On my way out!','මම එළියට එනවා!','நான் வெளியே வருகிறேன்!'],
  rideChat:['Ride chat','ගමන් කතාබහ','பயண உரையாடல்'],
  closeRideChat:['Close chat','කතාබහ වසන්න','உரையாடலை மூடு'],
  rideChatEmpty:['No messages yet','තවම පණිවිඩ නැත','இன்னும் செய்திகள் இல்லை'],
