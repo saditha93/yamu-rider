@@ -106,6 +106,9 @@ function CancelRide({ disabled, cancel, cancellationMinor }: { disabled: boolean
 
 function Rider() {
   const [trip, setTrip] = useState<Trip>();
+  const [activeRides,setActiveRides]=useState<Trip[]>([]);
+  const [maxRides,setMaxRides]=useState(1);
+  const additional=useRef(false);
   const ride = useRef<Trip | undefined>(undefined);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [later,setLater] = useState(false);
@@ -131,27 +134,34 @@ function Rider() {
     if (ride.current?.id === value.id && ride.current.version > value.version) return;
     ride.current = value;
     setTrip(value);
+    setActiveRides(items=>[...items.filter(item=>item.id!==value.id),...(!['completed','cancelled'].includes(value.status)?[value]:[])]);
   }
 
   const refresh = useCallback(async (signal: AbortSignal) => {
     if (pending.current) return;
     const observed = ride.current;
     try {
+      const active=await request<{trip:Trip|null;trips?:Trip[];maxRides?:number}>('trips/active',undefined,signal);
+      if(signal.aborted||pending.current||ride.current!==observed)return;
+      setActiveRides(active.trips??(active.trip?[active.trip]:[]));
+      setMaxRides(active.maxRides??1);
       if (observed) {
+        const [available,vehicleCategories]=await Promise.all([request<Route[]>('routes',undefined,signal),request<Category[]>('categories',undefined,signal)]);
+        if(signal.aborted||pending.current||ride.current!==observed)return;
+        setRoutes(available);setCategories(vehicleCategories);
         if (!['completed', 'cancelled'].includes(observed.status)) {
           const latest = await request<Trip>('trips/' + observed.id, undefined, signal);
           if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
         }
       } else {
         const started = revision.current;
-        const [active, available, reservations, vehicleCategories] = await Promise.all([
-          request<{ trip: Trip | null }>('trips/active', undefined, signal),
+        const [available, reservations, vehicleCategories] = await Promise.all([
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
-          if (active.trip) apply(active.trip);
+          if (active.trip&&!additional.current) apply(active.trip);
           if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
           if(vehicleCategories)setCategories(vehicleCategories);
@@ -175,8 +185,9 @@ function Rider() {
     if(later){setLater(false);return;}
     if(quote){setQuote(undefined);setChooseCategory(true);return;}
     if(chooseCategory){setChooseCategory(false);return;}
-    if(areaId){setAreaId(undefined);setDraft(undefined);setAreaPicker(mapAreas.length>1);return;}
+    if(areaId){setAreaId(undefined);setDraft(undefined);setAreaPicker(mapAreas.length>1);if(additional.current&&mapAreas.length<=1){additional.current=false;const first=activeRides[0];if(first)apply(first);}return;}
     setAreaPicker(false);
+    if(additional.current){additional.current=false;const first=activeRides[0];if(first)apply(first);}
   }
   useEffect(()=>{
     if(trip||(!areaId&&!quote&&!areaPicker&&!chooseCategory))return;
@@ -184,13 +195,18 @@ function Rider() {
     return()=>subscription.remove();
   },[trip,areaId,quote,later,areaPicker,busy,chooseCategory]);
   const planning=!trip&&(!!areaId||!!quote||areaPicker||chooseCategory);
-  function begin(){setError('');setGuestName(undefined);setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
+  function begin(){setError('');setGuestName(additional.current?'':undefined);setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
   return <>
     {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?'Schedule ride':quote?'Confirm your ride':chooseCategory?'Choose a vehicle':'Plan your ride'}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?statusLabel[trip.status]:'Where to?'}</Text></Reveal>}
 
     {stale && <Text accessibilityRole="alert" style={styles.error}>Connection lost. Showing the last ride update.</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-    {trip ? <View style={styles.card}>
+    {!planning&&activeRides.length>0&&<View style={styles.card}>
+      <Text style={styles.heading}>Active rides · {activeRides.length}</Text>
+      {activeRides.map(item=><Tile key={item.id} icon="car" title={item.guestName??'My ride'} subtitle={item.dropoff+' · '+statusLabel[item.status]} disabled={busy} onPress={()=>{additional.current=false;apply(item);}}/>)}
+      {trip&&activeRides.length<maxRides&&routes.length>0&&<Button secondary label="Book another passenger" disabled={busy||stale} onPress={()=>{additional.current=true;ride.current=undefined;setTrip(undefined);setQuote(undefined);setAreaId(undefined);setDraft(undefined);setChooseCategory(false);setLater(false);begin();}}/>}
+    </View>}
+    {trip ? <View key={trip.id} style={styles.card}>
       <Text style={styles.muted}>Your trip</Text>
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
@@ -216,7 +232,7 @@ function Rider() {
         ? 'No driver accepted in time. You can try again.' : 'Reason · ' + trip.cancellationReason}</Text>}
       {['requested','assigned','arrived'].includes(trip.status) && <CancelRide key={trip.id + trip.status}
         cancellationMinor={trip.status==='arrived'?trip.pickupPolicy?.cancel_minor??0:0} disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
-      {['completed','cancelled'].includes(trip.status) && <Button icon="car" label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
+      {['completed','cancelled'].includes(trip.status) && <Button icon="car" label="Book another ride" onPress={() => { additional.current=false; ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
       <Text style={styles.heading}>{quote.categoryName??"Standard taxi"}</Text>
@@ -232,7 +248,7 @@ function Rider() {
           setItems(result); setQuote(undefined); setLater(false); setAreaId(undefined); setDraft(undefined);
         })}/> : <>
       <Button secondary label={guestName === undefined ? 'Book for someone else' : 'Switch to booking for myself'}
-        disabled={busy || stale} onPress={() => { setError(''); setGuestName(guestName === undefined ? '' : undefined); }} />
+        disabled={busy || stale || additional.current} onPress={() => { setError(''); setGuestName(guestName === undefined ? '' : undefined); }} />
       {guestName !== undefined && <>
         <Text style={styles.heading}>Passenger name</Text>
         <TextInput accessibilityLabel="Passenger name" style={styles.input} autoCapitalize="words"
@@ -241,7 +257,7 @@ function Rider() {
       </>}
       {guestName === undefined && quote.schedule && <Button icon="clock" secondary label="Book for later" disabled={busy || stale} onPress={()=>setLater(true)}/>}
       <Button icon="car" label={busy ? 'Requesting…' : 'Book taxi'} disabled={busy || stale || (guestName !== undefined && guestName.trim().length < 2)}
-        onPress={() => void action(async () => apply(await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim() })))} />
+        onPress={() => void action(async () => {const booked=await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim(), additionalRide:additional.current });additional.current=false;apply(booked);})} />
       <Button secondary label="Change vehicle" disabled={busy} onPress={back}/>
       </>}
     </View> : chooseCategory ? <>
