@@ -1,3 +1,4 @@
+import {PickupWait} from './PickupWait';
 import {Icon,Reveal,RouteSummary,Tile,StatusIllustration} from './Design';
 import {Safety} from './Safety';
 import {TripSharing} from './TripSharing';
@@ -90,12 +91,13 @@ function SearchTimer({ trip }: { trip: Trip }) {
     : 'Checking final search result…'}</Text>;
 }
 
-function CancelRide({ disabled, cancel }: { disabled: boolean; cancel: (reason: string) => void }) {
+function CancelRide({ disabled, cancel, cancellationMinor }: { disabled: boolean; cancel: (reason: string) => void; cancellationMinor:number }) {
   const [open, setOpen] = useState(false);
   if (!open) return <Button icon="close" secondary disabled={disabled} label="Cancel ride" onPress={() => setOpen(true)} />;
   return <View style={{ gap: 9 }}>
     <Text style={styles.heading}>Why are you cancelling?</Text>
     <Text style={styles.muted}>Choose a reason to cancel this ride.</Text>
+    {cancellationMinor>0&&<Text style={styles.body}>Plans changed · {fare(cancellationMinor)} cancellation fee will be assessed.</Text>}
     {['Plans changed', 'Wait too long', 'Wrong pickup', 'Vehicle mismatch', 'Other'].map(reason =>
       <Button key={reason} secondary disabled={disabled} label={reason} onPress={() => cancel(reason)} />)}
     <Button disabled={disabled} label="Keep ride" onPress={() => setOpen(false)} />
@@ -194,6 +196,10 @@ function Rider() {
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
       <RouteSummary pickup={trip.pickup} dropoff={trip.dropoff}/>
       {!!trip.categoryName&&<Text style={styles.heading}>{trip.categoryName}</Text>}
+      <PickupWait trip={trip} disabled={busy||stale}/>
+      {!!trip.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(trip.waitingMinor)}</Text>}
+      {!!trip.cancellationMinor&&<Text style={styles.body}>Cancellation fee assessed · {fare(trip.cancellationMinor)} · Uncollected</Text>}
+
       {trip.guestName && <Text style={styles.body}>Ride for {trip.guestName}</Text>}
       {trip.mapDetails?.stops?.map((p,i)=><Text key={i} style={styles.muted}>Stop {i+1} · Map pin{i<(trip.completedStops??0)?' · Completed':''}</Text>)}
       {trip.mapDetails && ['assigned','arrived','in_progress'].includes(trip.status) && <RouteEditor key={"route-editor:"+trip.id} trip={trip} disabled={busy||stale} applied={apply}/>}
@@ -209,7 +215,7 @@ function Rider() {
       {trip.status === 'cancelled' && !!trip.cancellationReason && <Text style={styles.body}>{trip.cancellationReason === 'No driver available'
         ? 'No driver accepted in time. You can try again.' : 'Reason · ' + trip.cancellationReason}</Text>}
       {['requested','assigned','arrived'].includes(trip.status) && <CancelRide key={trip.id + trip.status}
-        disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
+        cancellationMinor={trip.status==='arrived'?trip.pickupPolicy?.cancel_minor??0:0} disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
       {['completed','cancelled'].includes(trip.status) && <Button icon="car" label="Book another ride" onPress={() => { ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
     </View> : quote ? <View style={styles.card}>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>

@@ -62,6 +62,10 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 
 export type Trip = {
   guestName?: string;
+  arrivedAt?:string;
+  pickupPolicy?:{free_minutes:number;no_show_minutes:number;wait_minor:number;cancel_minor:number};
+  waitingMinor?:number;
+  cancellationMinor?:number;
   categoryCode?:string;categoryName?:string;
   completedStops?: number;
   mapDetails?: {pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops?:{latitude:number;longitude:number}[]};

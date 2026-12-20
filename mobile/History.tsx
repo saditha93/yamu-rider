@@ -51,6 +51,8 @@ function Record({ item }: { item: Entry }) {
     <RouteSummary pickup={item.pickup} dropoff={item.dropoff}/>
     {item.status === 'completed' ? <CashReceipt trip={item} /> :
       <Text style={styles.muted}>{item.cancellationReason ?? 'Cancelled'} · #{item.id.slice(0, 12).toUpperCase()}</Text>}
+      {!!item.cancellationMinor&&<Text style={styles.body}>Uncollected cancellation fee · {fare(item.cancellationMinor)}</Text>}
+      {!!item.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(item.waitingMinor)}</Text>}
     <Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
       onPress={() => setExpanded(v => !v)} />
     <View style={{ display: expanded ? "flex" : "none", gap: 10 }}>
