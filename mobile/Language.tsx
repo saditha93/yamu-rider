@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ swapRoute:['Swap pickup and destination','නංවා ගැනීමේ ස්ථානය සහ ගමනාන්තය මාරු කරන්න','ஏற்றும் இடத்தையும் இலக்கையும் மாற்றுங்கள்'],
  newerRides:['Newer rides','මෑත ගමන්','புதிய பயணங்கள்'],
  ride:['Ride','ගමන','பயணம்'],
  activity:['Activity','ක්‍රියාකාරකම්','செயல்பாடு'],
