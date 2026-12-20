@@ -1,3 +1,4 @@
+import {authenticatePasskey} from './passkeys';
 import {localized} from './Language';
 import { disconnectPush } from './RideAlerts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -176,18 +177,13 @@ export function useSession(role: 'rider' | 'driver') {
     if (access === 'locked' && label && !hidden && !notice) void biometric('unlock');
   }, [access, label, hidden, biometric]);
 
-  async function signIn(email: string, password: string) {
+  async function completeSignIn(authenticate:()=>Promise<boolean>) {
     if (!auth || busy || checking.current || clearing.current) return;
     setBusy(true);
     setError('');
     checking.current = true;
     try {
-      const { error } = await auth.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) {
-        setError(error.code === 'invalid_credentials' ? localized('credentials')
-          : localized('signInError'));
-        return;
-      }
+      if(!await authenticate())return;
       const id = (await auth.auth.getSession()).data.session?.user.id;
       if (!id) throw Error();
       if (resetFor.current === id) await disable(id);
@@ -203,9 +199,43 @@ export function useSession(role: 'rider' | 'driver') {
       setBusy(false);
     }
   }
+
+  async function signIn(email:string,password:string){
+    if(!auth)return;
+    const client=auth.auth;
+    await completeSignIn(async()=>{
+      const {error}=await client.signInWithPassword({email:email.trim(),password});
+      if(error)setError(error.code==='invalid_credentials'?localized('credentials'):localized('signInError'));
+      return !error;
+    });
+  }
+
+  async function verifyPhone(phone:string,token:string,name?:string){
+    if(!auth)return;
+    const client=auth.auth;
+    await completeSignIn(async()=>{
+      const {error}=await client.verifyOtp({phone,token,type:'sms'});
+      if(error){setError(localized('phoneCodeError'));return false;}
+      if(name){
+        try{await request('account/register',{role,name});}
+        catch{await signOut(localized('registrationError'));return false;}
+      }
+      return true;
+    });
+  }
+  async function signInWithPasskey(){
+    await completeSignIn(async()=>{
+      try{
+        if(await authenticatePasskey())return true;
+      }catch{}
+      setError(localized('passkeyError'));
+      return false;
+    });
+  }
+
   function usePassword() {
     resetFor.current = identity.current;
     void signOut('Sign in to reset biometric unlock on this device.');
   }
-  return {usePassword, access, error, busy, signIn, signOut, restore, biometric, label, enabled, notice, hidden};
+  return {usePassword, access, error, busy, signIn, signInWithPasskey, verifyPhone, signOut, restore, biometric, label, enabled, notice, hidden};
 }

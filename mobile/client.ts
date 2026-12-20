@@ -12,7 +12,7 @@ const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const auth = apiUrl && supabaseUrl && publishableKey
   ? createClient(supabaseUrl, publishableKey, { auth: { storage: sessionStorage(SecureStore),
-      persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+      experimental: { passkey: process.env.EXPO_PUBLIC_PASSKEYS==='1' }, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
   : undefined;
 
 export const accessEvents = new Set<(reason: AccessDenied) => void>();
@@ -45,7 +45,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
       const current = await auth.auth.getSession();
       if (current.data.session?.access_token === session.access_token && !signal?.aborted) {
         const denied = new AccessDenied(localized('authError'));
-        if (path !== 'me') accessEvents.forEach(listener => listener(denied));
+        if (path !== 'me' && path !== 'account/register') accessEvents.forEach(listener => listener(denied));
         throw denied;
       }
     }
