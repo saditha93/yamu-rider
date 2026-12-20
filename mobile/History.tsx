@@ -76,29 +76,36 @@ export function HistoryList() {
   const {t}=useLanguage();
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
-  const [query, setQuery] = useState({ cursor: '' });
+  const [query, setQuery] = useState({ cursors: [''] });
+  const cursor=query.cursors[query.cursors.length-1];
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
     setFailed(false);
-    request<Page>('history' + (query.cursor ? '?before=' + query.cursor : ''), undefined, controller.signal)
+    request<Page>('history' + (cursor ? '?before=' + encodeURIComponent(cursor) : ''), undefined, controller.signal)
       .then(page => {
         if (controller.signal.aborted) return;
-        setItems(old => query.cursor ? [...old, ...page.items] : page.items);
+        setItems(page.items);
         setNext(page.next);
       }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [query]);
+  }, [cursor,query]);
   return <>
     <Text style={styles.heading}>{t('yourRides')}</Text>
-    {items.map(item => <Record key={item.id} item={item} />)}
-    {busy ? <Text style={styles.muted}>{t('loadingRides')}</Text> : failed ?
-      <Button secondary label={t('retryHistory')} onPress={() => setQuery({ ...query })} /> :
-      next ? <Button secondary label={t('earlierRides')} onPress={() => setQuery({ cursor: next })} /> :
-      !items.length && <Text style={styles.muted}>{t('noHistory')}</Text>}
+    {busy ? <Text accessibilityLiveRegion="polite" style={styles.muted}>{t('loadingRides')}</Text> : failed ?
+      <Button secondary label={t('retryHistory')} onPress={() => setQuery({...query})}/> :
+      items.length ? items.map(item=><Record key={item.id} item={item}/>) : <Text style={styles.muted}>{t('noHistory')}</Text>}
+    {(query.cursors.length>1||next)&&<View style={{gap:8}}>
+      {query.cursors.length>1&&<Button secondary label={t('newerRides')} disabled={busy} onPress={()=>{
+        setBusy(true);setQuery({cursors:query.cursors.slice(0,-1)});
+      }}/>}
+      {next&&!failed&&<Button secondary label={t('earlierRides')} disabled={busy} onPress={()=>{
+        setBusy(true);setQuery({cursors:[...query.cursors,next]});
+      }}/>}
+    </View>}
   </>;
 }
 

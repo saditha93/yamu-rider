@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ newerRides:['Newer rides','මෑත ගමන්','புதிய பயணங்கள்'],
  ride:['Ride','ගමන','பயணம்'],
  activity:['Activity','ක්‍රියාකාරකම්','செயல்பாடு'],
  places:['Places','ස්ථාන','இடங்கள்'],
