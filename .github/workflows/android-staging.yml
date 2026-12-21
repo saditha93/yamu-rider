@@ -29,6 +29,8 @@ jobs:
       APP_VARIANT: staging
       EXPO_PUBLIC_API_URL: https://api-staging.yamu.taxi
       EXPO_PUBLIC_SUPABASE_URL: https://onbmbkmoukooltyaiarv.supabase.co
+      EXPO_PUBLIC_PASSKEYS: "1"
+      EXPO_PUBLIC_PASSKEY_RP_ID: downloads.yamu.taxi
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mN2lilv2aZ1t3kixD5tCDQ_cUpUI1Lz
       APK_VERSION: ${{ github.run_number }}
     steps:
