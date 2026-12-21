@@ -1,80 +1,41 @@
 import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
-import {Icon,Reveal} from './Design';
-import { GoogleMap, googleMapsEnabled } from './GoogleMap';
+import {Icon,Reveal,type IconName} from './Design';
+import { GoogleMap, googleMapsEnabled, decodeRoute } from './GoogleMap';
 import { request } from './client';
 import { Places } from './Places';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Linking, Pressable, Text, TextInput, View } from 'react-native';
-import WebView from 'react-native-webview';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import leaflet from './leaflet.generated.json';
 import { currentPosition } from './position';
 import { Button, styles } from './Shell';
 
 export type Point = { latitude: number; longitude: number };
 export type Area = { id: string; pickup: string; center?: Point; radiusKm?: number };
 type Stops = { pickup?: Point; dropoff?: Point };
-const line = (_p: Point) => 'Selected on map';
-
-function documentFor(center: Point) {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://tile.openstreetmap.org data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-  <style>${leaflet.css}html,body,#map{height:100%;margin:0}.dot{color:white;text-align:center;font:bold 16px/30px sans-serif;border-radius:50%;border:3px solid white;box-shadow:0 2px 7px #0005}.leaflet-container{background:#e5eee9}</style>
-  </head><body><div id="map"></div><script>${leaflet.js}</script><script>
-  const send=data=>window.ReactNativeWebView.postMessage(JSON.stringify(data));
-  const map=L.map('map',{attributionControl:false,zoomControl:false}).setView([${Number(center.latitude)},${Number(center.longitude)}],14);
-  L.control.zoom({position:'topright'}).addTo(map);
-  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,updateWhenIdle:true,keepBuffer:0}).addTo(map);
-  let loaded=false;
-  tiles.on('tileerror',()=>{if(!loaded)send({error:true})});
-  tiles.on('tileload',()=>{if(!loaded){loaded=true;send({loaded:true})}});
-  const pins=L.layerGroup().addTo(map);
-  window.renderPins=(points,focus)=>{
-    pins.clearLayers();
-    for(const key of ['pickup','dropoff']){
-      const p=points[key];if(!p)continue;
-      const here=[p.latitude,p.longitude],first=key==='pickup';
-      const icon=L.divIcon({className:'',iconSize:[36,36],html:'<div class="dot" style="background:'+(first?'#123a34':'#af4e18')+'">'+(first?'A':'B')+'</div>'});
-      L.marker(here,{icon,interactive:false}).addTo(pins);
-      if(focus===key)map.setView(here,15);
-    }
-  };
-  let driver;
-  window.showDriver=(lat,lon,follow)=>{
-    const here=[lat,lon];
-    if(!driver){
-      const icon=L.divIcon({className:'',iconSize:[40,40],html:'<div class="dot" style="background:#ffbc36;color:#123a34;line-height:34px"><svg width="24" height="24" viewBox="0 0 24 24" style="vertical-align:middle" fill="currentColor"><path d="M5 5h14l3 8v6h-3v-2H5v2H2v-6zm2 2-2 5h14l-2-5z" fill-rule="evenodd"/><circle cx="6" cy="14.5" r="1.2" fill="white"/><circle cx="18" cy="14.5" r="1.2" fill="white"/></svg></div>'});
-      driver=L.marker(here,{icon,interactive:false,title:'Driver'}).addTo(map);
-      map.setView(here,16);
-    } else {
-      driver.setLatLng(here);
-      if(follow)map.panTo(here,{animate:false});
-    }
-  };
-  map.on('dragstart',()=>{if(driver)send({dragged:true})});
-  map.on('click',e=>send({latitude:e.latlng.lat,longitude:e.latlng.wrap().lng}));
-  </script></body></html>`;
-}
+const pointKey=(point:Point)=>`${point.latitude},${point.longitude}`;
+const isGeneric=(label?:string)=>!label||['Current location','Recent destination','Selected on map'].includes(label)||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(label);
 
 export type RideDraft={pins:Stops;stops:Point[];labels:{pickupLabel?:string;dropoffLabel?:string}};
 type Suggestion=Point & {label:string};
 const emptyDraft:RideDraft={pins:{},stops:[],labels:{}};
 function km(a:Point,b:Point){const rad=Math.PI/180;const dLat=(a.latitude-b.latitude)*rad;const dLon=(a.longitude-b.longitude)*rad;const h=Math.sin(dLat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,h)));}
 
-export function PinMap({area,disabled,quote,initial,onDraft}: {
+export function PinMap({area,disabled,quote,initial,onDraft,categories=[],selectedCategory,onCategory}: {
   area:Area & {center:Point};disabled:boolean;initial?:RideDraft;onDraft:(draft:RideDraft)=>void;
+  categories?:{code:string;name:string;icon:IconName}[];selectedCategory?:string;onCategory?:(code:string)=>void;
   quote:(pickup:Point,dropoff:Point,stops:Point[],labels:RideDraft['labels'])=>void;
 }){
   const {t}=useLanguage();
-  const ref=useRef<WebView>(null);
-  const [active,select]=useState<keyof Stops>(initial?.pins.dropoff&&!initial.pins.pickup?'pickup':'dropoff');
+  const {height}=useWindowDimensions();
+  const mapHeight=Math.min(320,Math.max(180,Math.round(height*0.34)));
+  const [active,select]=useState<keyof Stops>(initial?.pins.pickup?'dropoff':'pickup');
   const [draft,setDraft]=useState<RideDraft>(initial??emptyDraft);
   const {pins,stops,labels}=draft;
   const [addingStop,setAddingStop]=useState(false);
   const [locating,setLocating]=useState(false);
   const [error,setError]=useState('');
-  const [failed,setFailed]=useState(false);
   const [query,setQuery]=useState('');
   const [editing,setEditing]=useState(false);
   const [saved,setSaved]=useState<Suggestion[]>([]);
@@ -82,17 +43,19 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
   const [searching,setSearching]=useState(false);
   const [searchError,setSearchError]=useState('');
   const [focus,setFocus]=useState<Point>();
-  const input=useRef<TextInput>(null);
+  const [names,setNames]=useState<Record<string,string|null>>({});
+  const [lookingUp,setLookingUp]=useState<string[]>([]);
+  const [nameAttempt,setNameAttempt]=useState(0);
+  const namesRef=useRef(names);namesRef.current=names;
   const remaining=useRef(12);
   const mounted=useRef(true);
   const touchedPickup=useRef(!!initial?.pins.pickup);
   const draftRef=useRef(draft);draftRef.current=draft;
   function commit(next:RideDraft){draftRef.current=next;setDraft(next);onDraft(next);}
-  const source=useMemo(()=>({html:documentFor(area.center),baseUrl:'https://yamu.taxi/'}),[area.center.latitude,area.center.longitude]);
-  function draw(next:Stops,focusKey=''){ref.current?.injectJavaScript('window.renderPins?.('+JSON.stringify(next)+','+JSON.stringify(focusKey)+');true;');}
   function inside(point:Point){return km(area.center,point)<=(area.radiusKm??20);}
   function place(point:Point,key:keyof Stops| 'stop',label?:string,pan=false){
     point={latitude:point.latitude,longitude:point.longitude};
+    if(isGeneric(label))label=namesRef.current[pointKey(point)]??label;
     if(!inside(point)){setError(t('outsideArea'));return;}
     const previous=draftRef.current;
     if(key==='stop'){
@@ -101,7 +64,7 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
     }else{
       if(key==='pickup')touchedPickup.current=true;
       const next={...previous,pins:{...previous.pins,[key]:point},labels:{...previous.labels,[key+'Label']:label}};
-      commit(next);draw(next.pins,pan?key:'');if(pan)setFocus(point);
+      commit(next);if(pan)setFocus(point);
       select(key==='pickup'?'dropoff':next.pins.pickup?'dropoff':'pickup');
     }
     setEditing(false);setQuery('');setRemote([]);setSearchError('');setError('');Keyboard.dismiss();
@@ -117,11 +80,43 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
       const fix=await Location.getLastKnownPositionAsync({maxAge:30000,requiredAccuracy:100});
       if(fix&&mounted.current&&!touchedPickup.current&&inside(fix.coords)){
         const point={latitude:fix.coords.latitude,longitude:fix.coords.longitude};const previous=draftRef.current;
-        commit({...previous,pins:{...previous.pins,pickup:point},labels:{...previous.labels,pickupLabel:'Current location'}});setFocus(point);draw({...previous.pins,pickup:point},'pickup');
+        commit({...previous,pins:{...previous.pins,pickup:point},labels:{...previous.labels,pickupLabel:'Current location'}});setFocus(point);select('dropoff');
       }
     }).catch(()=>{});
     return()=>{mounted.current=false;ctrl.abort();};
   },[area.id]);
+  const namingSignature=JSON.stringify([...(pins.pickup&&isGeneric(labels.pickupLabel)?[pins.pickup]:[]),
+    ...(pins.dropoff&&isGeneric(labels.dropoffLabel)?[pins.dropoff]:[]),...stops]);
+  useEffect(()=>{
+    if(!googleMapsEnabled)return;
+    const pending=(JSON.parse(namingSignature) as Point[]).filter(point=>!(pointKey(point) in namesRef.current));
+    if(!pending.length){setLookingUp([]);return;}
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      setLookingUp(pending.map(pointKey));
+      for(const point of pending){
+        if(controller.signal.aborted)break;
+        let label:string|null=null;
+        try{label=(await request<{label:string|null}>('map-pin-address',{routeId:area.id,...point},controller.signal)).label;}
+        catch{}
+        if(controller.signal.aborted)break;
+        const key=pointKey(point);
+        namesRef.current={...namesRef.current,[key]:label};setNames(namesRef.current);
+        const current=draftRef.current;
+        const nextLabels={...current.labels};
+        if(label&&current.pins.pickup&&pointKey(current.pins.pickup)===key&&isGeneric(nextLabels.pickupLabel))nextLabels.pickupLabel=label;
+        if(label&&current.pins.dropoff&&pointKey(current.pins.dropoff)===key&&isGeneric(nextLabels.dropoffLabel))nextLabels.dropoffLabel=label;
+        if(nextLabels.pickupLabel!==current.labels.pickupLabel||nextLabels.dropoffLabel!==current.labels.dropoffLabel)commit({...current,labels:nextLabels});
+        setLookingUp(items=>items.filter(item=>item!==key));
+      }
+    },400);
+    return()=>{clearTimeout(timer);controller.abort();};
+  },[namingSignature,area.id,nameAttempt]);
+  function displayPlace(point:Point,label?:string){
+    if(label&&!isGeneric(label))return label.replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}(?:,\s*|\s+)/i,'');
+    const key=pointKey(point);
+    return names[key]??(googleMapsEnabled&&!(key in names)?t('findingPlaceName'):t('selectedMap'));
+  }
   useEffect(()=>{
     setRemote([]);setSearchError('');setSearching(false);
     const text=query.trim();if(!editing||disabled||!googleMapsEnabled||text.length<3)return;
@@ -135,11 +130,32 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
     },750);
     return()=>{clearTimeout(timer);controller.abort();};
   },[query,editing,disabled,area.id]);
-  async function locate(){
+  const [road,setRoad]=useState<{signature:string;encodedPolyline:string}>();
+  const [routeError,setRouteError]=useState('');
+  const [routeLoading,setRouteLoading]=useState(false);
+  const pendingPlaceName=googleMapsEnabled&&([pins.pickup,pins.dropoff].some((point,index)=>point&&isGeneric(index===0?labels.pickupLabel:labels.dropoffLabel)&&!(pointKey(point) in names)));
+  const signature=JSON.stringify({routeId:area.id,pickup:pins.pickup,dropoff:pins.dropoff,stops});
+  useEffect(()=>{
+    setRouteError('');setRouteLoading(false);
+    if(!googleMapsEnabled||disabled||!pins.pickup||!pins.dropoff||editing)return;
+    if(road?.signature===signature)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      setRouteLoading(true);
+      try{
+        const result=await request<{encodedPolyline:string}>('map-preview',JSON.parse(signature),controller.signal);
+        if(!controller.signal.aborted)setRoad({signature,encodedPolyline:result.encodedPolyline});
+      }catch(error){if(!controller.signal.aborted)setRouteError(error instanceof Error?error.message:'Road route unavailable.');}
+      finally{if(!controller.signal.aborted)setRouteLoading(false);}
+    },650);
+    return()=>{clearTimeout(timer);controller.abort();};
+  },[signature,editing,disabled]);
+  const roadPath=road?.signature===signature?decodeRoute(road.encodedPolyline):undefined;
+  async function locate(target:keyof Stops='pickup'){
     setLocating(true);setError('');touchedPickup.current=true;
     try{const access=await Location.requestForegroundPermissionsAsync();if(!access.granted){setError(t('gpsError'));return;}
       const fix=await currentPosition();if(fix.coords.accuracy==null||fix.coords.accuracy>100)throw Error();
-      if(mounted.current)place({latitude:fix.coords.latitude,longitude:fix.coords.longitude},'pickup','Current location',true);
+      if(mounted.current)place({latitude:fix.coords.latitude,longitude:fix.coords.longitude},target,'Current location',true);
     }catch{if(mounted.current)setError(t('gpsError'));}
     finally{if(mounted.current)setLocating(false);}
   }
@@ -154,73 +170,97 @@ export function PinMap({area,disabled,quote,initial,onDraft}: {
     }};
     touchedPickup.current=true;
     setEditing(false);setQuery('');setAddingStop(false);setError('');Keyboard.dismiss();
-    commit(next);draw(next.pins);
+    commit(next);
   }
   return <View style={{gap:12}}>
-    <View style={styles.card}>
+    <View style={{display:editing?'none':'flex',gap:8}}>
+      <Text style={styles.heading}>{addingStop?'Choose a stop':!pins.pickup?t('choosePickup'):!pins.dropoff?t('chooseDestination'):t('rideLocations')}</Text>
+      {googleMapsEnabled
+        ? <View style={{position:'relative'}}>
+          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} focus={focus} height={mapHeight} choose={chooseMap}/>
+          <View pointerEvents="box-none" style={{position:'absolute',top:9,left:9,right:9,flexDirection:'row',alignItems:'center',gap:7}}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
+              {categories.map(category=><Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}
+                disabled={disabled} onPress={()=>onCategory?.(category.code)} style={({pressed})=>({minHeight:38,paddingHorizontal:10,flexDirection:'row',alignItems:'center',gap:5,borderRadius:24,
+                  backgroundColor:selectedCategory===category.code?palette['brand-primary']:'white',borderWidth:1.5,borderColor:selectedCategory===category.code?palette['brand-accent']:'white',opacity:pressed?0.75:1})}>
+                <Icon name={category.icon} size={16} color={selectedCategory===category.code?'white':palette['brand-primary']}/>
+                <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:selectedCategory===category.code?'white':palette.ink}}>{category.name}</Text>
+              </Pressable>)}
+            </ScrollView>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('useLocation')} disabled={disabled||locating} onPress={()=>void locate()}
+              style={{width:42,height:42,borderRadius:21,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><Icon name="compass" size={21}/></Pressable>
+          </View>
+        </View>
+        : <Text style={styles.muted}>Google Maps is unavailable in this build. Use a saved place or GPS to select a location.</Text>}
+    </View>
+    {([pins.pickup,pins.dropoff,...stops].filter(Boolean) as Point[]).some(point=>names[pointKey(point)]===null)&&<Button secondary icon="refresh" label={t('retryPlaceName')} onPress={()=>{
+      const next=Object.fromEntries(Object.entries(namesRef.current).filter(([,label])=>label!==null));
+      namesRef.current=next;setNames(next);setNameAttempt(value=>value+1);
+    }}/>}
+    {routeLoading&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding driving route…</Text>}
+    {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{routeError}</Text>}
+    <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
+      <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
         <View style={{flex:1,minWidth:0,paddingHorizontal:10,paddingVertical:8,borderWidth:1.5,borderColor:editing&&active===key?palette['brand-primary']:palette.border,borderRadius:11,backgroundColor:palette['bg-surface']}}><Text style={{fontSize:13,fontWeight:'700',color:palette['ink-secondary']}}>{key==='pickup'?t('pickup'):t('destination')}</Text>
-          {editing&&active===key?<TextInput ref={input} autoFocus accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} value={query} onChangeText={setQuery} placeholder={key==='pickup'?t('choosePickup'):t('whereTo')} placeholderTextColor="#657873" maxLength={160} editable={!disabled} style={[styles.input,{borderWidth:0,paddingHorizontal:0,minHeight:42,fontWeight:'600'}]}/>:<Pressable accessibilityRole="button" accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} disabled={disabled||locating} onPress={()=>startEdit(key)} style={{minHeight:42,justifyContent:'center'}}><Text style={[styles.body,{fontWeight:'700',fontSize:18}]}>{pins[key]?(labels[key+'Label' as keyof typeof labels]??t('selectedMap')):key==='pickup'?t('choosePickup'):t('whereTo')}</Text></Pressable>}
-        </View>{editing&&active===key?<Pressable accessibilityRole="button" accessibilityLabel={t('closeSearch')} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}} style={{padding:10}}><Icon name="close"/></Pressable>:<Icon name={key==='dropoff'?'navigation':'search'} size={18}/>}</View>)}
-      <Button secondary icon="swap" label={t('swapRoute')} disabled={disabled||locating||!pins.pickup||!pins.dropoff} onPress={swapRoute}/>
-      <Button secondary icon="location" label={locating?t('locating'):t('useLocation')} disabled={disabled||locating} onPress={()=>void locate()}/>
-    </View>
-    {editing&&<Reveal><View style={styles.card}>
-      <Text style={styles.heading}>{query.trim()?t('nearby'):t('saved')}</Text>
-      {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled} onPress={()=>place(p,active,p.label,true)} style={{minHeight:54,flexDirection:'row',gap:12,alignItems:'center',borderBottomWidth:1,borderBottomColor:'#e4ece7',paddingVertical:7}}><Icon name="pin"/><Text style={[styles.body,{flex:1}]}>{p.label}</Text><Icon name="arrow" size={19}/></Pressable>)}
-      {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding places nearby…</Text>}
-      {!searching&&!suggestions.length&&<Text style={styles.muted}>{query.trim().length<3?'Type at least 3 letters or choose a map pin.':'No nearby matches. Try another name or the map.'}</Text>}
-      {!!searchError&&<Text accessibilityRole="alert" style={styles.error}>{searchError}</Text>}
-      {remote.length>0&&<Text style={styles.muted}>Google Maps</Text>}
-      <Button icon="pin" secondary label={t('chooseMap')} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/>
-    </View></Reveal>}
-    <Text style={styles.heading}>{addingStop?'Choose a stop':!pins.pickup?t('choosePickup'):!pins.dropoff?t('chooseDestination'):t('rideLocations')}</Text>
-    {googleMapsEnabled?<GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} focus={focus} height={320} choose={chooseMap}/>:<View style={{height:320,borderRadius:16,overflow:'hidden'}}><WebView ref={ref} source={source} originWhitelist={['*']} javaScriptCanOpenWindowsAutomatically={false} onShouldStartLoadWithRequest={e=>e.url==='https://yamu.taxi/'||e.url==='about:blank'} applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi/)" cacheEnabled allowFileAccess={false} mixedContentMode="never" onError={()=>setFailed(true)} onLoadEnd={()=>draw(pins)} onMessage={e=>{try{const point=JSON.parse(e.nativeEvent.data);if(point.loaded||point.error){setFailed(!!point.error);return;}if(Number.isFinite(point.latitude)&&Number.isFinite(point.longitude))chooseMap({latitude:point.latitude,longitude:point.longitude});}catch{setError('Select the map pin again.');}}}/><Attribution onError={()=>setError('Could not open attribution.')}/></View>}
-    {failed&&<Text style={styles.error}>Map unavailable. Try selecting a saved place.</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} disabled={disabled||locating} onPress={()=>startEdit(key)} style={{minHeight:36,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:8}}>
+            <Text style={[styles.body,{fontWeight:'700',fontSize:15,flex:1,lineHeight:20}]}>{pins[key]?(displayPlace(pins[key]!,labels[key+'Label' as keyof typeof labels])):key==='pickup'?t('choosePickup'):t('whereTo')}</Text>
+            <Icon name={key==='pickup'?'search':'navigation'} size={16}/>
+          </Pressable>
+        </View>
+        {key==='pickup'||(pins.pickup&&pins.dropoff)?<Pressable accessibilityRole="button"
+          accessibilityLabel={key==='pickup'?t(locating?'locating':'useLocation'):t('swapRoute')}
+          disabled={disabled||locating} accessibilityState={{disabled:disabled||locating,busy:key==='pickup'&&locating}}
+          onPress={key==='pickup'?()=>void locate():swapRoute}
+          style={({pressed})=>({width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:palette['bg-surface-3'],opacity:(pressed||disabled||locating)?0.5:1})}>
+          <Icon name={key==='pickup'?'compass':'swap'} size={19}/>
+        </Pressable>:null}
+      </View>)}
+    </View></Reveal>
+    {editing&&<Modal transparent animationType="none" onRequestClose={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}>
+      <SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:palette['bg-canvas']}}>
+        <Reveal duration={220}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:16,backgroundColor:palette['bg-surface'],borderBottomWidth:1,borderColor:palette.border}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:8,borderRadius:12,backgroundColor:active==='pickup'?palette['brand-primary-soft']:palette['brand-accent-soft']}}>
+            <Icon name={active==='pickup'?'mapPin':'navigation'} size={19}/><Text style={styles.heading}>{t(active==='pickup'?'pickup':'destination')}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('closeSearch')} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}
+            style={{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-3']}}><Icon name="close"/></Pressable>
+        </View></Reveal>
+        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:12}}>
+            <View style={{...styles.input,flexDirection:'row',alignItems:'center',gap:10}}>
+              <Icon name="search" size={20}/>
+              <TextInput autoFocus accessibilityLabel={t(active==='pickup'?'choosePickup':'chooseDestination')} value={query} onChangeText={setQuery}
+                placeholder={t(active==='pickup'?'choosePickup':'whereTo')} placeholderTextColor={palette['ink-secondary']} maxLength={160} editable={!disabled}
+                style={[styles.body,{flex:1,paddingVertical:10}]}/>
+              {!!query&&<Pressable accessibilityRole="button" accessibilityLabel={t('clearPlaceSearch')} onPress={()=>setQuery('')} style={{padding:8}}><Icon name="close" size={18}/></Pressable>}
+            </View>
+            <View style={{flexDirection:'row',gap:8}}>
+              <View style={{flex:1}}><Button secondary icon="compass" label={t(locating?'locating':'useLocation')} disabled={disabled||locating} onPress={()=>void locate(active)}/></View>
+              <View style={{flex:1}}><Button secondary icon="mapPin" label={t('chooseMap')} disabled={!googleMapsEnabled||locating} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/></View>
+            </View>
+            <Text style={styles.heading}>{query.trim()?t('nearby'):t('saved')}</Text>
+            {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled||locating} onPress={()=>place(p,active,p.label,true)}
+              style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,minHeight:60,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:14,backgroundColor:palette['bg-surface'],opacity:pressed?0.7:1})}>
+              <View style={{width:35,height:35,borderRadius:11,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-2']}}><Icon name="mapPin" size={19}/></View>
+              <Text style={[styles.body,{flex:1}]}>{p.label}</Text><Icon name="navigation" size={17}/>
+            </Pressable>)}
+            {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding places nearby…</Text>}
+            {!searching&&!suggestions.length&&<Text style={styles.muted}>{query.trim().length<3?'Type at least 3 letters or choose a map pin.':'No nearby matches. Try another name or the map.'}</Text>}
+            {!!searchError&&<Text accessibilityRole="alert" style={styles.error}>{searchError}</Text>}
+            {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>}
     {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-    {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><Text style={[styles.body,{flex:1}]}>Stop {i+1}</Text><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
-    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
-    <Button icon="wallet" label={t('seePrice')} disabled={disabled||locating||addingStop||editing||!pins.pickup||!pins.dropoff} onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)}/>
-    <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key)=>place(point,key,undefined,true)}/>
+    {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><View style={{flex:1}}><Text style={styles.muted}>Stop {i+1}</Text><Text style={styles.body}>{displayPlace(p)}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
+    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||!googleMapsEnabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
+    <Button icon="wallet" label={t('seePrice')} disabled={disabled||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)}/>
+    <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key,label)=>place(point,key,label,true)}/>
   </View>;
 }
 
-function Attribution({onError}: {onError: () => void}) {
-  return <Pressable accessibilityRole="link" style={{position:'absolute',bottom:0,right:0,backgroundColor:'white',padding:4}}
-        onPress={()=>void Linking.openURL('https://www.openstreetmap.org/copyright').catch(()=>onError())}>
-        <Text style={{fontSize:12,color:'#123a34'}}>© OpenStreetMap contributors</Text>
-      </Pressable>;
-}
-
 export function DriverMap({ point }: { point: Point }) {
-  const ref = useRef<WebView>(null);
-  const [following, setFollowing] = useState(true);
-  const [failed, setFailed] = useState(false);
-  // Keep one map for this trip. The next GPS fix moves the marker without reloading tiles.
-  const [source] = useState(() => ({ html: documentFor(point), baseUrl: 'https://yamu.taxi/' }));
-  const { latitude, longitude } = point;
-  function update() {
-    ref.current?.injectJavaScript('window.showDriver?.(' + [Number(latitude),Number(longitude),following].join(',') + ');true;');
-  }
-  useEffect(update, [latitude, longitude, following]);
-  if(googleMapsEnabled) return <GoogleMap center={point} driver={point} follow />;
-  return <>
-    <View style={{height:218, borderRadius:16, overflow:'hidden'}}>
-      <WebView ref={ref} source={source} accessibilityLabel="Driver location map"
-        originWhitelist={['https://yamu.taxi']} javaScriptCanOpenWindowsAutomatically={false}
-        onShouldStartLoadWithRequest={e=>e.url==='https://yamu.taxi/' || e.url==='about:blank'}
-        applicationNameForUserAgent="YamuTaxiRider/0.1 (https://yamu.taxi)" cacheEnabled
-        allowFileAccess={false} mixedContentMode="never" onError={()=>setFailed(true)}
-        onLoadEnd={update} onMessage={event=>{
-          try {
-            const data = JSON.parse(event.nativeEvent.data);
-            if (data.dragged) setFollowing(false);
-            if (data.loaded || data.error) setFailed(!!data.error);
-          } catch { setFailed(true); }
-        }} />
-      <Attribution onError={()=>setFailed(true)} />
-    </View>
-    {failed && <Text style={styles.error}>Map unavailable. Try Google Maps below.</Text>}
-    {!following && <Button secondary label="Follow driver" onPress={()=>setFollowing(true)} />}
-  </>;
+  return googleMapsEnabled ? <GoogleMap center={point} driver={point} follow /> : null;
 }

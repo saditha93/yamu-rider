@@ -13,7 +13,7 @@ export function Icon({name,color=palette['brand-primary'],size=25}:{name:IconNam
   const asset=aliases[name as keyof typeof aliases]??name as keyof typeof icons;
   return <SvgXml xml={icons[asset].replaceAll('currentColor',color)} width={size} height={size} accessible={false}/>;
 }
-function useMotion(){
+export function useMotion(){
   const [allowed,setAllowed]=useState(false);
   useEffect(()=>{let alive=true;let reduced=true;let active=AppState.currentState==='active'||AppState.currentState===null;const update=()=>{if(alive)setAllowed(!reduced&&active);};
     void AccessibilityInfo.isReduceMotionEnabled().then(value=>{reduced=value;update();}).catch(()=>{});

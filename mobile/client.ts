@@ -79,7 +79,7 @@ export type Trip = {
   cancellationMinor?:number;
   categoryCode?:string;categoryName?:string;
   completedStops?: number;
-  mapDetails?: {pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops?:{latitude:number;longitude:number}[]};
+  mapDetails?: {encodedPolyline?:string; pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops?:{latitude:number;longitude:number}[]};
   pickupAt?: string;
   searchUntil?: string; serverTime?: string; cancellationReason?: string;
   pickupIdentity?: { name: string; plate: string; colour: string; vehicle: string };

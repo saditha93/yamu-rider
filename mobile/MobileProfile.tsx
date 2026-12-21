@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Text,TextInput,View} from 'react-native';
+import {palette} from './HeritageAssets';
 import {EmailChange} from './EmailChange';
 import {auth,request} from './client';
 import {useLanguage} from './Language';
@@ -15,6 +16,7 @@ export function MobileProfile(){
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
   const [saved,setSaved]=useState(false);
+  const [editingName,setEditingName]=useState(false);
   const [editingEmail,setEditingEmail]=useState(false);
   const [attempt,setAttempt]=useState(0);
 
@@ -39,7 +41,7 @@ export function MobileProfile(){
     setBusy(true);setFailed(false);setSaved(false);
     try{
       const profile=await request<{name:string}>('account/profile',{name:name.trim()});
-      setName(profile.name);setSavedName(profile.name);setSaved(true);
+      setName(profile.name);setSavedName(profile.name);setSaved(true);setEditingName(false);
     }catch{setFailed(true);}
     finally{setBusy(false);}
   }
@@ -47,14 +49,25 @@ export function MobileProfile(){
   return <View style={styles.card}>
     <Text accessibilityRole="header" style={styles.heading}>{t('profileDetails')}</Text>
     {loading?<Text style={styles.muted}>{t('profileLoading')}</Text>:<>
+      <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+        <View style={{width:52,height:52,borderRadius:26,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}>
+          <Text style={{fontFamily:'Fraunces_700Bold',fontSize:18,color:'white'}}>{savedName.trim().split(/\s+/).slice(0,2).map(word=>word[0]??'').join('').toUpperCase()}</Text>
+        </View>
+        <View style={{flex:1,minWidth:0}}>
+          <Text style={styles.heading}>{savedName}</Text>
+          {!!phone&&<Text style={styles.muted}>{phone.startsWith('+')?phone:'+'+phone}</Text>}
+          {!!email&&<Text style={styles.muted}>{email}</Text>}
+        </View>
+      </View>
+      <Button secondary icon="user" label={t(editingName?'back':'editName')} disabled={busy} onPress={()=>{setName(savedName);setEditingName(v=>!v);}}/>
+      {editingName&&<>
       <Text style={styles.body}>{t('registrationName')}</Text>
       <TextInput accessibilityLabel={t('registrationName')} style={styles.input} autoComplete="name" value={name}
         editable={!busy} maxLength={100} onChangeText={value=>{setName(value);setSaved(false);}}/>
       <Button icon="check" label={t('saveProfile')} disabled={busy||!savedName||name.trim()===savedName||name.trim().length<2} onPress={()=>void save()}/>
-      {!!email&&<><Text style={styles.muted}>{t('email')}</Text><Text style={styles.body}>{email}</Text></>}
-      <Button secondary label={t(editingEmail?'back':'changeEmail')} disabled={busy} onPress={()=>setEditingEmail(v=>!v)}/>
+      </>}
+      <Button secondary icon="lock" label={t(editingEmail?'back':'changeEmail')} disabled={busy} onPress={()=>setEditingEmail(v=>!v)}/>
       {editingEmail&&<EmailChange current={email} done={()=>{setEditingEmail(false);setAttempt(v=>v+1);}}/>}
-      {!!phone&&<><Text style={styles.muted}>{t('phoneNumber')}</Text><Text style={styles.body}>{phone.startsWith('+')?phone:'+'+phone}</Text></>}
     </>}
     {saved&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t('profileSaved')}</Text>}
     {failed&&<><Text accessibilityRole="alert" style={styles.error}>{t('profileError')}</Text>

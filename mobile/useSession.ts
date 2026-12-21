@@ -220,6 +220,17 @@ export function useSession(role: 'rider' | 'driver') {
     });
   }
 
+  async function verifyEmailRegistration(email:string,token:string,name?:string){
+    if(!auth||!name)return;
+    await completeSignIn(async()=>{
+      const {error}=await auth!.auth.verifyOtp({email,token,type:'email'});
+      if(error){setError(localized('phoneCodeError'));return false;}
+      try{await request('account/register',{role,name});}
+      catch{await signOut(localized('registrationError'));return false;}
+      return true;
+    });
+  }
+
   async function verifyPhone(phone:string,token:string,name?:string){
     if(!auth)return;
     const client=auth.auth;
@@ -247,5 +258,5 @@ export function useSession(role: 'rider' | 'driver') {
     resetFor.current = identity.current;
     void signOut('Sign in to reset biometric unlock on this device.');
   }
-  return {usePassword, access, error, busy, signIn, signInWithPasskey, verifyPhone, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden};
+  return {usePassword, access, error, busy, signIn, signInWithPasskey, verifyPhone, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden};
 }

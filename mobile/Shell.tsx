@@ -3,6 +3,7 @@ import {PhoneAccess} from './PhoneAccess';
 import {MobileProfile} from './MobileProfile';
 import {PrivacyRequests} from './PrivacyRequests';
 import { Places } from './Places';
+import type { Point } from './PinMap';
 import {Referrals} from './Referrals';
 import {languages,useLanguage,type Message} from './Language';
 import {HistoryList} from './History';
@@ -29,6 +30,7 @@ export const styles = StyleSheet.create({
   authBrand: { flexDirection:'row',alignItems:'center',gap:6 },
   authBrandText: { color:'white',fontFamily:'Fraunces_700Bold',fontSize:16 },
   authSegment: { padding:4,borderWidth:1,borderColor:'rgba(255,255,255,0.14)',borderRadius:14,backgroundColor:'rgba(0,0,0,0.22)' },
+  authLink: {color:colors.teal,fontFamily:'PlusJakartaSans_700Bold',fontSize:14,textAlign:'center'},
   authSegmentLabel: { textAlign:'center',padding:8,borderRadius:10,backgroundColor:colors.amber,color:colors.ink,fontFamily:'PlusJakartaSans_700Bold' },
   page: { padding: 18, gap: 14, paddingBottom: 28 },
   card: { padding: 17, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: 'white', gap: 12 },
@@ -74,7 +76,8 @@ const receiptStyles = StyleSheet.create({
   panel: { padding: 14, gap: 6, borderRadius: 12, backgroundColor: '#e7f4ed' },
 });
 
-function PlacesTab(){
+export type PlaceSelection={routeId:string;point:Point;key:'pickup'|'dropoff';label?:string};
+function PlacesTab({choose}:{choose:(selection:PlaceSelection)=>void}){
   const {t}=useLanguage();
   const [areas,setAreas]=useState<{id:string;pickup:string;center?:unknown}[]>();
   const [failed,setFailed]=useState(false);
@@ -89,7 +92,7 @@ function PlacesTab(){
   if(!areas)return <Text accessibilityLiveRegion="polite" style={styles.muted}>{t('saved')}</Text>;
   return <>{areas.map(area=><View style={styles.card} key={area.id}>
     {areas.length>1&&<Text style={styles.heading}>{area.pickup}</Text>}
-    <Places routeId={area.id} disabled={false} standalone/>
+    <Places routeId={area.id} disabled={false} standalone choose={(point,key,label)=>choose({routeId:area.id,point,key,label})}/>
   </View>)}</>;
 }
 
@@ -99,7 +102,7 @@ const tour: ReadonlyArray<{icon:IconName;title:Message}> = [
   {icon:'key',title:'tourPin'},
 ];
 
-export function Shell({ role, children }: { role: 'rider' | 'driver'; children: ReactNode }) {
+export function Shell({ role, children, onChoosePlace }: { role: 'rider' | 'driver'; children: ReactNode;onChoosePlace?:(selection:PlaceSelection)=>boolean }) {
   const {t,language,select}=useLanguage();
   const [languageBusy,setLanguageBusy]=useState(false);
   const [languageError,setLanguageError]=useState(false);
@@ -114,8 +117,8 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
     {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
   </View>;
 
-  const { access, error, busy, signIn, signInWithPasskey, verifyPhone, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
-  const [authMode,setAuthMode]=useState<'email'|'passkey'|'phone'|'register'|'recover'>('email');
+  const { access, error, busy, signIn, signInWithPasskey, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
+  const [authMode,setAuthMode]=useState<'email'|'passkey'|'register'|'recover'>('email');
   const [tourStep,setTourStep]=useState<number>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,6 +126,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   const [passkeyBusy,setPasskeyBusy]=useState(false);
   const [passkeyMessage,setPasskeyMessage]=useState<Message>();
   const [changeMobile,setChangeMobile]=useState(false);
+  const phoneVerificationEnabled=process.env.EXPO_PUBLIC_PHONE_AUTH==='1';
   const [account, setAccount] = useState(false);
   const [section,setSection]=useState<'rides'|'places'>();
   const scroll=useRef<ScrollView>(null);
@@ -146,6 +150,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   }, []);
   useEffect(() => {
     if (access !== 'login') {
+      setAuthMode('email');
       setEmail('');
       setPassword('');
       setShowPassword(false);
@@ -169,16 +174,16 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           <HeritageBackdrop/>
           <View style={styles.authHeaderRow}>
             <Pressable accessibilityRole="button" accessibilityLabel={t(tourStep===undefined?'howItWorks':'signIn')}
-              onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={styles.authTour}>
-              <Icon name={tourStep===undefined?'route':'x'} size={16} color="white"/>
-              <Text style={styles.authTourText}>{t(tourStep===undefined?'howItWorks':'signIn')}</Text>
+              onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={[styles.authTour,tourStep!==undefined&&{minWidth:44,justifyContent:'center'}]}>
+              <Icon name={tourStep===undefined?'route':'x'} size={tourStep===undefined?16:22} color="white"/>
+              {tourStep===undefined&&<Text style={styles.authTourText}>{t('howItWorks')}</Text>}
             </Pressable>
             <View style={styles.authBrand}><BrandEmblem size={26}/><Text style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text></View>
           </View>
           {tourStep===undefined&&<View style={[styles.authSegment,{flexDirection:'row',flexWrap:'wrap',gap:4}]} accessibilityRole="tablist">
-            {(['email',...(supportsPasskeys()?['passkey'] as const:[]),'phone','register','recover'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:mode===authMode}}
-              disabled={busy} onPress={()=>setAuthMode(mode)} style={{flexGrow:1}}>
-              <Text style={[styles.authSegmentLabel,mode!==authMode&&{backgroundColor:'transparent',color:'white'}]}>{t(mode==='passkey'?'usePasskey':mode==='phone'?'phoneSignIn':mode==='register'?'phoneRegister':mode==='recover'?'recoverAccount':'email')}</Text>
+            {(['email','register'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:mode===authMode||(mode==='email'&&['recover','passkey'].includes(authMode))}}
+              disabled={busy} onPress={()=>{setAuthMode(mode);setPassword('');setShowPassword(false);}} style={{flex:1}}>
+              <Text style={[styles.authSegmentLabel,mode!==authMode&&!(mode==='email'&&['recover','passkey'].includes(authMode))&&{backgroundColor:'transparent',color:'white'}]}>{t(mode==='register'?'completeRegistration':'signIn')}</Text>
             </Pressable>)}
           </View>}
         </View>
@@ -223,12 +228,12 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}
         {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy||passkeyBusy} label={t('addPasskey')} onPress={()=>void addPasskey()}/>}
         {passkeyMessage&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t(passkeyMessage)}</Text>}
-        <Button secondary icon="phone" disabled={busy||passkeyBusy} label={t(changeMobile?'back':'changeMobile')} onPress={()=>setChangeMobile(value=>!value)}/>
-        {changeMobile&&<PhoneAccess changeNumber register={false} busy={busy} error=""/>}
+        {phoneVerificationEnabled&&<Button secondary icon="phone" disabled={busy||passkeyBusy} label={t(changeMobile?'back':'changeMobile')} onPress={()=>setChangeMobile(value=>!value)}/>}
+        {phoneVerificationEnabled&&changeMobile&&<PhoneAccess changeNumber register={false} busy={busy} error=""/>}
         <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);setPasskeyMessage(undefined);void signOut();}} /></View></Reveal>}
         {section&&<Reveal key={section} duration={220}>
           <Text accessibilityRole="header" style={styles.title}>{t(section==='rides'?'activity':'places')}</Text>
-          {section==='rides'?<HistoryList/>:<PlacesTab/>}
+          {section==='rides'?<HistoryList/>:<PlacesTab choose={selection=>{if(onChoosePlace?.(selection)){setSection(undefined);scroll.current?.scrollTo({y:0,animated:false});}}}/>}
         </Reveal>}
       </> : authMode==='passkey' ? <>
         <Reveal duration={230}><View style={styles.card}>
@@ -237,7 +242,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           <Button icon="shield" disabled={busy} label={t(busy?'signingIn':'continue')} onPress={()=>void signInWithPasskey()}/>
         </View></Reveal>
         {languagePicker}
-      </> : authMode!=='email' ? <><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} recover={authMode==='recover'} verify={authMode==='recover'?verifyRecovery:verifyPhone}/>{languagePicker}</> : <>
+      </> : authMode!=='email' ? <><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} recover={authMode==='recover'} verify={authMode==='register'?verifyEmailRegistration:verifyRecovery} emailRegistration={authMode==='register'}/>{languagePicker}</> : <>
         <Reveal duration={230}><View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
           <Text style={styles.body}>{t('email')}</Text>
@@ -247,7 +252,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             <TextInput accessibilityLabel={t('password')} autoComplete="current-password"
               autoCapitalize="none" autoCorrect={false} secureTextEntry={!showPassword}
               style={[styles.input, styles.passwordInput]} value={password} onChangeText={setPassword} />
-            <Pressable accessibilityRole="button" disabled={busy} style={styles.eye}
+            <Pressable accessibilityRole="button" disabled={busy} style={({pressed})=>[styles.eye, (pressed||busy)&&styles.disabled]}
               accessibilityLabel={t(showPassword?'hidePassword':'showPassword')}
               onPress={() => setShowPassword(visible => !visible)}>
               <Svg width={23} height={23} viewBox="0 0 24 24" fill="none"
@@ -259,7 +264,9 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             </Pressable>
           </View>
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Button icon="lock" label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
+          <Button icon="lock" label={t(busy?'signingIn':'signIn')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
+          <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{setAuthMode('recover');setPassword('');setShowPassword(false);}} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}><Text style={[styles.authLink]}>{t('emailCodeSignIn')}</Text></Pressable>
+          {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy} label={t('usePasskey')} onPress={()=>setAuthMode('passkey')}/>}
         </View></Reveal>
         {languagePicker}
       </>}

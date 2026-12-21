@@ -1,16 +1,85 @@
 import {palette} from './HeritageAssets';
-import {MapLoading} from './Design';
-import { useEffect, useRef, useState } from 'react';
+import {MapLoading,useMotion} from './Design';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View, Text } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+
+export function decodeRoute(value?:string):LatLng[]|undefined{
+  if(!value)return;
+  const points:LatLng[]=[];
+  let index=0,latitude=0,longitude=0;
+  function delta(){
+    let result=0,shift=0;
+    while(index<value!.length&&shift<=30){
+      const byte=value!.charCodeAt(index++)-63;
+      if(byte<0||byte>63)throw Error('Invalid route geometry');
+      result|=(byte&31)<<shift;
+      if(byte<32)return result&1?~(result>>1):result>>1;
+      shift+=5;
+    }
+    throw Error('Invalid route geometry');
+  }
+  try{
+    while(index<value.length){
+      latitude+=delta();longitude+=delta();
+      const point={latitude:latitude/1e5,longitude:longitude/1e5};
+      if(Math.abs(point.latitude)>90||Math.abs(point.longitude)>180)return;
+      points.push(point);
+    }
+    return points.length>1?points:undefined;
+  }catch{return;}
+}
+
+// Draw dashes by distance along the original route; preserve every bend.
+function routeDashes(points:LatLng[],phase:number){
+  const lengths=points.slice(1).map((p,index)=>Math.hypot(p.latitude-points[index].latitude,(p.longitude-points[index].longitude)*Math.cos(p.latitude*Math.PI/180)));
+  const total=lengths.reduce((sum,length)=>sum+length,0);
+  if(total<=0)return [];
+  const period=total/8;
+  const offset=phase/10*period;
+  const dashes:LatLng[][]=[];
+  for(let begin=offset-period;begin<total;begin+=period){
+    const from=Math.max(0,begin),to=Math.min(total,begin+period*.45);
+    if(to<=from)continue;
+    const dash:LatLng[]=[];
+    let covered=0;
+    for(let i=0;i<lengths.length;i++){
+      const length=lengths[i],end=covered+length;
+      if(length>0&&end>from&&covered<to){
+        const a=points[i],b=points[i+1];
+        const at=(distance:number)=>({latitude:a.latitude+(b.latitude-a.latitude)*(distance-covered)/length,
+          longitude:a.longitude+(b.longitude-a.longitude)*(distance-covered)/length});
+        if(!dash.length)dash.push(at(Math.max(from,covered)));
+        dash.push(at(Math.min(to,end)));
+      }
+      covered=end;
+    }
+    if(dash.length>1)dashes.push(dash);
+  }
+  return dashes;
+}
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,stops=[],choose,follow=false,focus,height=275}: {
-  stops?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
-  choose?:(point:LatLng)=>void; follow?:boolean; focus?:LatLng; height?:number;
+export function GoogleMap({center,pickup,dropoff,driver,stops=[],route,choose,follow=false,focus,height=275,fitRoute=false}: {
+  stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
+  choose?:(point:LatLng)=>void; follow?:boolean; focus?:LatLng; height?:number; fitRoute?:boolean;
 }) {
   const map=useRef<MapView>(null);
   const [loaded,setLoaded]=useState(false);
+  const motion=useMotion();
+  const [phase,setPhase]=useState(0);
+  const points=useMemo(()=>route?.length?route:[],[route]);
+  const signature=JSON.stringify(points);
+  const stablePoints=useMemo(()=>JSON.parse(signature) as LatLng[],[signature]);
+  const dashes=useMemo(()=>routeDashes(stablePoints,phase),[stablePoints,phase]);
+  useEffect(()=>{
+    setPhase(0);
+    if(!motion||stablePoints.length<2||!loaded)return;
+    const start=performance.now();
+    const tick=()=>setPhase(Math.floor((performance.now()-start)/85)%10);
+    const timer=setInterval(tick,85);
+    return()=>clearInterval(timer);
+  },[motion,stablePoints,loaded]);
   useEffect(()=>{
     if(follow && driver) map.current?.animateCamera({center:driver});
   },[follow,driver?.latitude,driver?.longitude]);
@@ -19,14 +88,19 @@ export function GoogleMap({center,pickup,dropoff,driver,stops=[],choose,follow=f
   return <View style={{height,borderRadius:16,overflow:'hidden'}}>
     <MapView ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
-      onMapReady={()=>setLoaded(true)} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
+      onMapReady={()=>{setLoaded(true);if(fitRoute&&pickup&&dropoff)map.current?.fitToCoordinates([pickup,...stops,dropoff],{edgePadding:{top:35,right:35,bottom:35,left:35},animated:false});}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
       mapType="standard" accessibilityLabel="Google Maps">
+      {points.length>1&&<>
+        <Polyline coordinates={points} strokeColor="rgba(255,184,46,0.34)" strokeWidth={13} zIndex={1} lineCap="round" lineJoin="round"/>
+        <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={5} zIndex={2} lineCap="round" lineJoin="round"/>
+        {dashes.map((dash,index)=><Polyline key={index} coordinates={dash} strokeColor={palette['map-route-dash']} strokeWidth={2.5} zIndex={3} lineCap="round"/>)}
+      </>}
       {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
       {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
       {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
       {driver && <Marker coordinate={driver} title="Driver" pinColor={palette['map-car-roof']}/>}
     </MapView>
     {!loaded&&<MapLoading/>}
-    <Text style={{backgroundColor:'white',textAlign:'center',fontSize:12}}>Google Maps · {driver?'Driver location':'Pickup and drop-off'}</Text>
+    <Text style={{backgroundColor:'white',textAlign:'center',fontSize:12}}>Google Maps · {route?.length?'Road route':driver?'Driver location':'Pickup and drop-off'}</Text>
   </View>;
 }

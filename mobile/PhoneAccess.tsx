@@ -6,7 +6,7 @@ import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
 import {Button,styles} from './Shell';
 
-export function PhoneAccess({register,busy,error,verify,changeNumber=false,recover=false}:{register:boolean;busy:boolean;error:string;verify?:(phone:string,code:string,name?:string)=>Promise<void>;changeNumber?:boolean;recover?:boolean}){
+export function PhoneAccess({register,busy,error,verify,changeNumber=false,recover=false,emailRegistration=false}:{register:boolean;busy:boolean;error:string;verify?:(phone:string,code:string,name?:string)=>Promise<void>;changeNumber?:boolean;recover?:boolean;emailRegistration?:boolean}){
   const {t}=useLanguage();
   const [email,setEmail]=useState('');
   const [number,setNumber]=useState('');
@@ -23,9 +23,10 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
   const [seconds,setSeconds]=useState(0);
   const pending=useRef(false);
   const local=number.replace(/^0/,'');
-  const valid=(!recover?/^7[0-9]{8}$/.test(local):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
+  const valid=(!(recover||emailRegistration)?/^7[0-9]{8}$/.test(local):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))&&(!emailRegistration||name.trim().length>=2);
   const disabled=busy||sending;
-  const codeLength=recover?8:6;
+  const emailFlow=recover||emailRegistration;
+  const codeLength=emailFlow?8:6;
   useEffect(()=>{
     if(!until)return;
     function update(){setSeconds(Math.max(0,Math.ceil((until-Date.now())/1000)));}
@@ -38,8 +39,8 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
     if(!auth||pending.current||busy||seconds>0||!valid)return;
     pending.current=true;setSending(true);setSendError(false);
     try{
-      const destination=recover?email.trim():'+94'+local;
-      const {error}=recover?await auth.auth.signInWithOtp({email:destination,options:{shouldCreateUser:false}}):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
+      const destination=emailFlow?email.trim():'+94'+local;
+      const {error}=emailFlow?await auth.auth.signInWithOtp({email:destination,options:{shouldCreateUser:emailRegistration}}):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
       if(error)throw error;
       setPhone(destination);setCode('');setShowProfile(false);setSeconds(60);setUntil(Date.now()+60000);
     }catch{setSendError(true);}
@@ -59,8 +60,8 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
   }
 
   return <Reveal duration={230}><View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>{t(recover?'recoverAccount':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
-    {register&&<View accessibilityLabel={t(showProfile?'registrationProfile':'registrationMobile')} style={{flexDirection:'row',gap:6}}>
+    <Text accessibilityRole="header" style={styles.heading}>{t(emailRegistration?'completeRegistration':recover?'emailCodeSignIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
+    {register&&!emailRegistration&&<View accessibilityLabel={t(showProfile?'registrationProfile':'registrationMobile')} style={{flexDirection:'row',gap:6}}>
       {[false,true].map(profile=><View key={String(profile)} style={{flex:1,height:5,borderRadius:5,
         backgroundColor:profile&&!showProfile?palette['bg-surface-3']:palette['brand-accent']}}/>)}
     </View>}
@@ -75,14 +76,15 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
           {Array.from({length:codeLength},(_,i)=><Text key={i} style={{flex:1,textAlign:'center',paddingVertical:12,borderRadius:9,borderWidth:1,borderColor:palette.border,backgroundColor:palette['bg-surface-2'],fontFamily:'JetBrainsMono_700Bold',color:palette.ink}}>{code[i]??'•'}</Text>)}
         </View>
         <TextInput value={code} onChangeText={value=>setCode(value.replace(/\D/g,'').slice(0,codeLength))} keyboardType="number-pad" autoComplete="one-time-code"
-          accessibilityLabel={t(recover?'recoveryCode':'phoneCode')} editable={!disabled} style={{position:'absolute',inset:0,color:'transparent'}}/>
+          accessibilityLabel={t(emailFlow?'recoveryCode':'phoneCode')} editable={!disabled} style={{position:'absolute',inset:0,color:'transparent'}}/>
       </View>
-      <Button icon="check" label={t(register?'continue':'phoneVerify')} disabled={disabled||code.length!==codeLength}
-        onPress={()=>{if(register)setShowProfile(true);else void confirm();}}/>
+      <Button icon="check" label={t(emailRegistration?'completeRegistration':register?'continue':'phoneVerify')} disabled={disabled||code.length!==codeLength}
+        onPress={()=>{if(register&&!emailRegistration)setShowProfile(true);else void confirm();}}/>
       <Button secondary label={seconds?`${t('phoneResend')} (${seconds}s)`:t('phoneResend')} disabled={disabled||seconds>0} onPress={()=>void send()}/>
-      <Button secondary label={t(recover?'back':'phoneEdit')} disabled={disabled} onPress={()=>{setPhone('');setCode('');setSendError(false);}}/>
+      <Button secondary label={t(emailFlow?'back':'phoneEdit')} disabled={disabled} onPress={()=>{setPhone('');setCode('');setSendError(false);}}/>
     </>:<>
-      {recover?<><Text style={styles.body}>{t('recoveryHint')}</Text>
+      {emailFlow?<><Text style={styles.body}>{t(emailRegistration?'emailRegistrationHint':'emailCodeHint')}</Text>
+        {emailRegistration&&<><Text style={styles.body}>{t('registrationName')}</Text><TextInput style={styles.input} accessibilityLabel={t('registrationName')} autoComplete="name" value={name} onChangeText={setName} maxLength={100} editable={!disabled}/></>}
         <Text style={styles.body}>{t('email')}</Text>
         <TextInput style={styles.input} accessibilityLabel={t('email')} autoComplete="email" keyboardType="email-address"
           autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} editable={!disabled}/>
@@ -102,7 +104,7 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
       <Button icon="message" label={seconds?`${t('phoneSend')} (${seconds}s)`:t('phoneSend')} disabled={disabled||seconds>0||!valid} onPress={()=>void send()}/>
     </>}
     {changeError&&<Text style={styles.error} accessibilityRole="alert">{t('phoneCodeError')}</Text>}
-    {sendError&&<Text style={styles.error} accessibilityRole="alert">{t('phoneDeliveryError')}</Text>}
+    {sendError&&<Text style={styles.error} accessibilityRole="alert">{t(emailFlow?'emailDeliveryError':'phoneDeliveryError')}</Text>}
     {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
   </View></Reveal>;
 }

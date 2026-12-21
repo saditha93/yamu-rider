@@ -17,7 +17,10 @@ if (push) {
   if (!config.client?.some(c=>c.client_info?.android_client_info?.package_name===application.id))
     throw Error('Firebase Android application does not match this variant.');
 }
-const mapsKey = variant === 'staging' ? process.env.YAMU_ANDROID_MAPS_KEY : undefined;
+const mapsKey = process.env.YAMU_ANDROID_MAPS_KEY;
+if (process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1' && !mapsKey) {
+  throw new Error('Set YAMU_ANDROID_MAPS_KEY to enable native Google Maps.');
+}
 module.exports = {
   name: application.name,
   slug: 'yamu-rider',

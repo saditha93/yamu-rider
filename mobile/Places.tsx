@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, Pressable, View } from 'react-native';
+import {Icon,locationLabel} from './Design';
+import {palette} from './HeritageAssets';
+import {useLanguage} from './Language';
 import { Button, styles } from './Shell';
 import { request } from './client';
 import type { Point } from './PinMap';
@@ -9,11 +12,12 @@ type List = { enabled: boolean; days: number; saved: Place[]; recent: Place[] };
 type Props = {
   routeId: string; pickup?: Point; dropoff?: Point; disabled: boolean;
   standalone?: boolean;
-  choose?: (point: Point, key: 'pickup' | 'dropoff') => void;
+  choose?: (point: Point, key: 'pickup' | 'dropoff', label?:string) => void;
 };
-const coordinates = (p: Point) => p.latitude.toFixed(5) + ', ' + p.longitude.toFixed(5);
+
 
 export function Places({routeId, pickup, dropoff, disabled, choose, standalone=false}: Props) {
+  const {t}=useLanguage();
   const [open, toggle] = useState(standalone);
   const [data, setData] = useState<List>();
   const [error, setError] = useState('');
@@ -50,25 +54,30 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
     finally { setBusy(false); }
   }
   const blocked = disabled || busy;
-  const row = (p:Place) => <View key={p.id} style={{gap:8}}>
-    <Button secondary disabled={blocked} label={p.label || coordinates(p)} onPress={() => {
-      reset();
-      if (selected !== p.id) select(p.id);
-    }} />
-    {selected === p.id && <>
-      {!!p.label && <Text style={styles.muted}>{coordinates(p)}</Text>}
-      {data?.enabled && <>
-        {choose&&(['pickup','dropoff'] as const).map(key => <Button key={key} disabled={blocked}
-          label={key === 'pickup' ? 'Use as pickup' : 'Use as drop-off'} onPress={() => {
-            choose({latitude:p.latitude,longitude:p.longitude}, key);
-            reset();
-            toggle(false);
-          }} />)}
-        <Button secondary disabled={blocked} label={p.label ? 'Rename' : 'Save as favourite'}
-          onPress={() => {reset();edit({id:p.label ? p.id : undefined,point:p,label:p.label ?? ''});}} />
-      </>}
-      <Button secondary disabled={blocked} label={remove===p.id ? 'Confirm removal' : 'Remove'}
-        onPress={() => remove===p.id ? void change({action:'remove',id:p.id}) : confirm(p.id)} />
+  const row = (p:Place) => <View key={p.id} style={{borderWidth:1,borderColor:palette.border,borderRadius:14,padding:12,gap:8}}>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded:selected===p.id,disabled:blocked}}
+      disabled={blocked} onPress={()=>{reset();if(selected!==p.id)select(p.id);}}
+      style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:44}}>
+      <View style={{width:36,height:36,borderRadius:10,backgroundColor:palette['bg-surface-2'],alignItems:'center',justifyContent:'center'}}>
+        <Icon name={p.label==='Home'?'home':p.label==='Work'?'briefcase':'mapPin'} size={18}/>
+      </View>
+      <Text style={[styles.body,{flex:1}]}>{locationLabel(p.label??'',t('destinationPin'))}</Text>
+      <Icon name="settings" size={18}/>
+    </Pressable>
+    {data?.enabled&&choose&&<View style={{flexDirection:'row',gap:8}}>
+      {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flex:1}}>
+        <Button secondary={key==='pickup'} disabled={blocked}
+          label={key==='pickup'?t('pickup'):t('destination')} onPress={()=>{
+            choose({latitude:p.latitude,longitude:p.longitude},key,p.label??undefined);
+            reset();if(!standalone)toggle(false);
+          }}/>
+      </View>)}
+    </View>}
+    {selected===p.id&&<>
+      {data?.enabled&&<Button secondary disabled={blocked} label={p.label?'Rename':'Save as favourite'}
+        onPress={()=>{reset();edit({id:p.label?p.id:undefined,point:p,label:p.label??''});}}/>}
+      <Button secondary disabled={blocked} label={remove===p.id?'Confirm removal':'Remove'}
+        onPress={()=>remove===p.id?void change({action:'remove',id:p.id}):confirm(p.id)}/>
     </>}
   </View>;
   return <>
@@ -80,7 +89,7 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
         {!data.enabled && <Text style={styles.muted}>Places are paused. You can still remove entries.</Text>}
         {draft ? <>
           <Text style={styles.heading}>{draft.id ? 'Rename place' : 'Save place'}</Text>
-          <Text style={styles.body}>{coordinates(draft.point)}</Text>
+          <Text style={styles.body}>{t('selectedMap')}</Text>
           <View style={{flexDirection:'row',gap:10}}>
             {['Home','Work'].map(label => <View key={label} style={{flex:1}}>
               <Button secondary disabled={blocked} label={label} onPress={() => edit({...draft,label})} />
