@@ -1,8 +1,9 @@
-import {palette} from './HeritageAssets';
+import {categoryAccents,palette,vehicleSprites} from './HeritageAssets';
+import {SvgXml} from 'react-native-svg';
 import {MapLoading,useMotion} from './Design';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View, Text } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import { Platform, View } from 'react-native';
+import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
   if(!value)return;
@@ -36,10 +37,10 @@ function routeDashes(points:LatLng[],phase:number){
   const total=lengths.reduce((sum,length)=>sum+length,0);
   if(total<=0)return [];
   const period=total/8;
-  const offset=phase/10*period;
+  const offset=phase*period;
   const dashes:LatLng[][]=[];
   for(let begin=offset-period;begin<total;begin+=period){
-    const from=Math.max(0,begin),to=Math.min(total,begin+period*.45);
+    const from=Math.max(0,begin),to=Math.min(total,begin+period*(8/17));
     if(to<=from)continue;
     const dash:LatLng[]=[];
     let covered=0;
@@ -59,15 +60,37 @@ function routeDashes(points:LatLng[],phase:number){
   return dashes;
 }
 
+function mapCategory(code?:string):keyof typeof vehicleSprites {
+  if(code==='economy')return 'flex';
+  if(code==='xl')return 'van';
+  return code==='tuk'||code==='flex'||code==='van'?code:'car';
+}
+
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,stops=[],route,choose,follow=false,focus,height=275,fitRoute=false}: {
+export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,searching=false,stops=[],route,choose,follow=false,focus,height=275,fitRoute=false}: {
   stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
+  categoryCode?:string; heading?:number; searching?:boolean;
   choose?:(point:LatLng)=>void; follow?:boolean; focus?:LatLng; height?:number; fitRoute?:boolean;
 }) {
   const map=useRef<MapView>(null);
   const [loaded,setLoaded]=useState(false);
   const motion=useMotion();
   const [phase,setPhase]=useState(0);
+  const category=mapCategory(categoryCode);
+  const accent=categoryAccents[category];
+  const [mapWidth,setMapWidth]=useState(0);
+  const [longitudeDelta,setLongitudeDelta]=useState(.04);
+  const [radarMs,setRadarMs]=useState(0);
+  const radarActive=searching&&!!pickup&&loaded;
+  useEffect(()=>{
+    setRadarMs(0);
+    if(!radarActive||!motion)return;
+    const start=performance.now();
+    const timer=setInterval(()=>setRadarMs(performance.now()-start),50);
+    return()=>clearInterval(timer);
+  },[radarActive,motion]);
+  const metersPerPixel=mapWidth>0&&pickup
+    ? longitudeDelta*111320*Math.cos(pickup.latitude*Math.PI/180)/mapWidth : 0;
   const points=useMemo(()=>route?.length?route:[],[route]);
   const signature=JSON.stringify(points);
   const stablePoints=useMemo(()=>JSON.parse(signature) as LatLng[],[signature]);
@@ -76,8 +99,9 @@ export function GoogleMap({center,pickup,dropoff,driver,stops=[],route,choose,fo
     setPhase(0);
     if(!motion||stablePoints.length<2||!loaded)return;
     const start=performance.now();
-    const tick=()=>setPhase(Math.floor((performance.now()-start)/85)%10);
-    const timer=setInterval(tick,85);
+    // The prototype shifts two dash periods over its 850 ms cycle.
+    const tick=()=>setPhase((((performance.now()-start)%850)/850*2)%1);
+    const timer=setInterval(tick,42.5);
     return()=>clearInterval(timer);
   },[motion,stablePoints,loaded]);
   useEffect(()=>{
@@ -85,22 +109,32 @@ export function GoogleMap({center,pickup,dropoff,driver,stops=[],route,choose,fo
   },[follow,driver?.latitude,driver?.longitude]);
   useEffect(()=>{if(focus)map.current?.animateCamera({center:focus}, {duration:300});},[focus?.latitude,focus?.longitude]);
   if(!googleMapsEnabled) return null;
-  return <View style={{height,borderRadius:16,overflow:'hidden'}}>
+  return <View onLayout={event=>setMapWidth(event.nativeEvent.layout.width)} style={{height,borderRadius:16,overflow:'hidden'}}>
     <MapView ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}
       onMapReady={()=>{setLoaded(true);if(fitRoute&&pickup&&dropoff)map.current?.fitToCoordinates([pickup,...stops,dropoff],{edgePadding:{top:35,right:35,bottom:35,left:35},animated:false});}} onPress={e=>choose?.(e.nativeEvent.coordinate)} toolbarEnabled={false}
-      mapType="standard" accessibilityLabel="Google Maps">
+      onRegionChangeComplete={region=>setLongitudeDelta(region.longitudeDelta)} mapType="standard" accessibilityLabel="Google Maps">
       {points.length>1&&<>
-        <Polyline coordinates={points} strokeColor="rgba(255,184,46,0.34)" strokeWidth={13} zIndex={1} lineCap="round" lineJoin="round"/>
-        <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={5} zIndex={2} lineCap="round" lineJoin="round"/>
-        {dashes.map((dash,index)=><Polyline key={index} coordinates={dash} strokeColor={palette['map-route-dash']} strokeWidth={2.5} zIndex={3} lineCap="round"/>)}
+        <Polyline coordinates={points} strokeColor={accent+'57'} strokeWidth={16} zIndex={1} lineCap="round" lineJoin="round"/>
+        <Polyline coordinates={points} strokeColor={palette['map-route']} strokeWidth={6.5} zIndex={2} lineCap="round" lineJoin="round"/>
+        {dashes.map((dash,index)=><Polyline key={index} coordinates={dash} strokeColor={accent} strokeWidth={2.8} zIndex={3} lineCap="round"/>)}
       </>}
+      {radarActive&&pickup&&metersPerPixel>0&&[0,750].map((delay,index)=>{
+        if(!motion&&index>0||motion&&radarMs<delay)return null;
+        const progress=motion?((radarMs-delay)%1900)/1900:0;
+        const opacity=Math.round((1-progress)*(index===0?.88:.90)*255).toString(16).padStart(2,'0');
+        return <Circle key={delay} center={pickup} radius={(10+68*progress)*metersPerPixel}
+          strokeWidth={index===0?2.2:2.6} strokeColor={(index===0?'#0B3F36':accent)+opacity}
+          fillColor={index===0?'#0B3F36'+Math.round((1-progress)*36).toString(16).padStart(2,'0'):'transparent'}/>;
+      })}
       {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
       {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
       {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
-      {driver && <Marker coordinate={driver} title="Driver" pinColor={palette['map-car-roof']}/>}
+      {driver && <Marker key={category} coordinate={driver} title="Driver" anchor={{x:.5,y:.5}}
+        flat rotation={heading==null?0:heading-90} tracksViewChanges={false} zIndex={4}>
+        <SvgXml xml={vehicleSprites[category]} width={48} height={36} accessible={false}/>
+      </Marker>}
     </MapView>
     {!loaded&&<MapLoading/>}
-    <Text style={{backgroundColor:'white',textAlign:'center',fontSize:12}}>Google Maps · {route?.length?'Road route':driver?'Driver location':'Pickup and drop-off'}</Text>
   </View>;
 }

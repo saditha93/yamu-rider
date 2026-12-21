@@ -177,7 +177,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
       <Text style={styles.heading}>{addingStop?'Choose a stop':!pins.pickup?t('choosePickup'):!pins.dropoff?t('chooseDestination'):t('rideLocations')}</Text>
       {googleMapsEnabled
         ? <View style={{position:'relative'}}>
-          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} focus={focus} height={mapHeight} choose={chooseMap}/>
+          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
           <View pointerEvents="box-none" style={{position:'absolute',top:9,left:9,right:9,flexDirection:'row',alignItems:'center',gap:7}}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
               {categories.map(category=><Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}

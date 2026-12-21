@@ -96,9 +96,9 @@ function TripMap({trip,stale}:{trip:Trip;stale:boolean}){
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
   const driver=!stale&&now-captured>=-5000&&now-captured<30000?trip.driverLocation:undefined;
-  if(!googleMapsEnabled||!trip.mapDetails?.pickup)return driver?<GoogleMap center={driver} driver={driver} follow/>:null;
+  if(!googleMapsEnabled||!trip.mapDetails?.pickup)return driver?<GoogleMap center={driver} driver={driver} categoryCode={trip.categoryCode} follow/>:null;
   return <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}
-    stops={trip.mapDetails.stops} route={decodeRoute(trip.mapDetails.encodedPolyline)} driver={driver} height={225} fitRoute/>;
+    stops={trip.mapDetails.stops} route={decodeRoute(trip.mapDetails.encodedPolyline)} driver={driver} categoryCode={trip.categoryCode} searching={trip.status==='requested'&&!stale} height={225} fitRoute/>;
 }
 
 function TripSteps({status}:{status:Trip['status']}){
@@ -341,7 +341,7 @@ function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelec
       {['completed','cancelled'].includes(trip.status) && <Button icon="car" label={t('anotherRide')} onPress={() => { additional.current=false; ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
     </View></> : quote ? <>
       {!later&&area?.center&&draft?.pins.pickup&&draft.pins.dropoff&&<GoogleMap center={area.center}
-        pickup={draft.pins.pickup} dropoff={draft.pins.dropoff} stops={draft.stops} route={decodeRoute(quote.encodedPolyline)} fitRoute height={225}/>}
+        pickup={draft.pins.pickup} dropoff={draft.pins.dropoff} stops={draft.stops} route={decodeRoute(quote.encodedPolyline)} categoryCode={quote.categoryCode} fitRoute height={225}/>}
       <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
       {!later&&vehiclePicker}

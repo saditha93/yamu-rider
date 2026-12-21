@@ -41,6 +41,18 @@ export const icons = {
   "search": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"/></svg>",
   "code": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"16 18 22 12 16 6\"/><polyline points=\"8 6 2 12 8 18\"/></svg>"
 } as const;
+export const vehicleSprites = {
+  "tuk": "<svg viewBox=\"-24 -18 48 36\"><path d=\"M-11,-7.2 L4,-7.2 C9.5,-7.2 13,-3.6 13,0 C13,3.6 9.5,7.2 4,7.2 L-11,7.2 C-12.6,7.2 -13.5,5.8 -13.5,4 L-13.5,-4 C-13.5,-5.8 -12.6,-7.2 -11,-7.2 Z\"\n              fill=\"#0E9F6E\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/>\n        <rect x=\"-10\" y=\"-5.2\" width=\"12.5\" height=\"10.4\" rx=\"2.6\" fill=\"#34D399\"/>\n        <path d=\"M4.5,-4.2 C7.5,-3.8 9.2,-2 9.2,0 C9.2,2 7.5,3.8 4.5,4.2 Z\" fill=\"#064E3B\" opacity=\"0.72\"/>\n        <circle cx=\"11.6\" cy=\"0\" r=\"1.8\" fill=\"#FEF08A\"/></svg>",
+  "flex": "<svg viewBox=\"-24 -18 48 36\"><rect x=\"-11.5\" y=\"-7.2\" width=\"23\" height=\"14.4\" rx=\"5.5\" fill=\"#0284C7\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/>\n        <rect x=\"-6.5\" y=\"-5\" width=\"11.5\" height=\"10\" rx=\"3\" fill=\"#7DD3FC\"/>\n        <rect x=\"-2.5\" y=\"-4.2\" width=\"5.5\" height=\"8.4\" rx=\"1.6\" fill=\"#0369A1\" opacity=\"0.5\"/>\n        <circle cx=\"9.6\" cy=\"-4\" r=\"1.5\" fill=\"#FEF9C3\"/>\n        <circle cx=\"9.6\" cy=\"4\" r=\"1.5\" fill=\"#FEF9C3\"/></svg>",
+  "car": "<svg viewBox=\"-24 -18 48 36\"><rect x=\"-13.5\" y=\"-7.6\" width=\"27\" height=\"15.2\" rx=\"5.5\" fill=\"#0B3F36\" stroke=\"#FFFFFF\" stroke-width=\"2\"/>\n      <rect x=\"-6\" y=\"-5.2\" width=\"12\" height=\"10.4\" rx=\"2.6\" fill=\"#FFB82E\"/>\n      <rect x=\"-1.5\" y=\"-3.2\" width=\"3.2\" height=\"6.4\" rx=\"1.2\" fill=\"#FFFFFF\"/>\n      <circle cx=\"11.2\" cy=\"-4.2\" r=\"1.6\" fill=\"#FFF9D6\"/>\n      <circle cx=\"11.2\" cy=\"4.2\" r=\"1.6\" fill=\"#FFF9D6\"/></svg>",
+  "van": "<svg viewBox=\"-24 -18 48 36\"><rect x=\"-16\" y=\"-8.2\" width=\"32\" height=\"16.4\" rx=\"4.6\" fill=\"#6D28D9\" stroke=\"#FFFFFF\" stroke-width=\"2\"/>\n        <rect x=\"-12\" y=\"-5.8\" width=\"21\" height=\"11.6\" rx=\"2.4\" fill=\"#C4B5FD\"/>\n        <line x1=\"-4\" y1=\"-5.8\" x2=\"-4\" y2=\"5.8\" stroke=\"#6D28D9\" stroke-width=\"1.4\"/>\n        <line x1=\"3.5\" y1=\"-5.8\" x2=\"3.5\" y2=\"5.8\" stroke=\"#6D28D9\" stroke-width=\"1.4\"/>\n        <rect x=\"9.5\" y=\"-5.5\" width=\"3.8\" height=\"11\" rx=\"1.4\" fill=\"#2E1065\" opacity=\"0.7\"/>\n        <circle cx=\"14.4\" cy=\"-4.6\" r=\"1.6\" fill=\"#FEF08A\"/>\n        <circle cx=\"14.4\" cy=\"4.6\" r=\"1.6\" fill=\"#FEF08A\"/></svg>"
+} as const;
+export const categoryAccents = {
+  "tuk": "#10B981",
+  "flex": "#0EA5E9",
+  "car": "#FFB82E",
+  "van": "#7C3AED"
+} as const;
 export const palette = {
   "brand-primary": "#0B3F36",
   "brand-primary-mid": "#145C4F",
