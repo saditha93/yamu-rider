@@ -55,10 +55,11 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
     const result = await response.json();
     if (!response.ok) {
       const message=typeof result.message==='string'?result.message:'';
-      const translated=/PIN/i.test(message)?localized('invalidPin'):response.status===400?localized('badInput'):
+      const translated=response.status===429?localized('tooManyRequests'):result.code==='ROAD_LIMIT'?localized('roadLimit'):result.code==='ADDRESS_LIMIT'?localized('addressLimit'):
+        message.startsWith('Road fare unavailable')?localized('roadError'):/\bPIN\b/i.test(message)?localized('invalidPin'):response.status===400?localized('badInput'):
         response.status===404?localized('notFound'):response.status===409?localized('refreshTrip'):
         response.status>=500?localized('connection'):localized('failed');
-      throw new Error(isEnglish()&&message?message:translated);
+      throw Object.assign(new Error(isEnglish()&&message?message:translated),{code:result.code});
     }
     return result;
   } catch(error) {

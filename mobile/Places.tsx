@@ -3,11 +3,11 @@ import { Text, TextInput, Pressable, View } from 'react-native';
 import {Icon,locationLabel} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
-import { Button, styles } from './Shell';
+import { Button, styles } from './Ui';
 import { request } from './client';
 import type { Point } from './PinMap';
 
-type Place = Point & { id: string; label: string | null };
+type Place = Point & { id: string; label: string | null; addressLabel?:string|null; usedAt?:string };
 type List = { enabled: boolean; days: number; saved: Place[]; recent: Place[] };
 type Props = {
   routeId: string; pickup?: Point; dropoff?: Point; disabled: boolean;
@@ -17,7 +17,7 @@ type Props = {
 
 
 export function Places({routeId, pickup, dropoff, disabled, choose, standalone=false}: Props) {
-  const {t}=useLanguage();
+  const {t,language}=useLanguage();
   const [open, toggle] = useState(standalone);
   const [data, setData] = useState<List>();
   const [error, setError] = useState('');
@@ -61,57 +61,60 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
       <View style={{width:36,height:36,borderRadius:10,backgroundColor:palette['bg-surface-2'],alignItems:'center',justifyContent:'center'}}>
         <Icon name={p.label==='Home'?'home':p.label==='Work'?'briefcase':'mapPin'} size={18}/>
       </View>
-      <Text style={[styles.body,{flex:1}]}>{locationLabel(p.label??'',t('destinationPin'))}</Text>
+      <View style={{flex:1}}>
+        <Text style={styles.body}>{locationLabel(p.label??p.addressLabel??'',t('destinationPin'))}</Text>
+        {!p.label&&p.usedAt&&<Text style={styles.muted}>{new Date(p.usedAt).toLocaleString(language+'-LK',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</Text>}
+      </View>
       <Icon name="settings" size={18}/>
     </Pressable>
     {data?.enabled&&choose&&<View style={{flexDirection:'row',gap:8}}>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flex:1}}>
         <Button secondary={key==='pickup'} disabled={blocked}
           label={key==='pickup'?t('pickup'):t('destination')} onPress={()=>{
-            choose({latitude:p.latitude,longitude:p.longitude},key,p.label??undefined);
+            choose({latitude:p.latitude,longitude:p.longitude},key,p.label??p.addressLabel??undefined);
             reset();if(!standalone)toggle(false);
           }}/>
       </View>)}
     </View>}
     {selected===p.id&&<>
-      {data?.enabled&&<Button secondary disabled={blocked} label={p.label?'Rename':'Save as favourite'}
+      {data?.enabled&&<Button secondary disabled={blocked} label={p.label?t('pRename'):t('pFav')}
         onPress={()=>{reset();edit({id:p.label?p.id:undefined,point:p,label:p.label??''});}}/>}
-      <Button secondary disabled={blocked} label={remove===p.id?'Confirm removal':'Remove'}
+      <Button secondary disabled={blocked} label={remove===p.id?t('pRemoveConfirm'):t('pRemove')}
         onPress={()=>remove===p.id?void change({action:'remove',id:p.id}):confirm(p.id)}/>
     </>}
   </View>;
   return <>
-    {!standalone&&<Button secondary disabled={disabled || (busy && !!data)} label={open ? 'Close places' : 'Saved & recent places'}
+    {!standalone&&<Button secondary disabled={disabled || (busy && !!data)} label={open ? t('pClose') : t('saved')}
       onPress={() => {reset();toggle(!open);}} />}
-    {open && <View style={styles.card}>
-      {busy && <Text style={styles.muted}>Updating places…</Text>}
+    {open && <View style={standalone ? { gap: 12 } : styles.card}>
+      {busy && <Text style={styles.muted}>{t('pUpdate')}</Text>}
       {data && <>
-        {!data.enabled && <Text style={styles.muted}>Places are paused. You can still remove entries.</Text>}
+        {!data.enabled && <Text style={styles.muted}>{t('pPaused')}</Text>}
         {draft ? <>
-          <Text style={styles.heading}>{draft.id ? 'Rename place' : 'Save place'}</Text>
+          <Text style={styles.heading}>{draft.id ? t('pRename') : t('pTitle')}</Text>
           <Text style={styles.body}>{t('selectedMap')}</Text>
           <View style={{flexDirection:'row',gap:10}}>
             {['Home','Work'].map(label => <View key={label} style={{flex:1}}>
-              <Button secondary disabled={blocked} label={label} onPress={() => edit({...draft,label})} />
+              <Button secondary disabled={blocked} label={t(label==='Home'?'pHome':'pWork')} onPress={() => edit({...draft,label})} />
             </View>)}
           </View>
-          <TextInput style={styles.input} accessibilityLabel="Place name" placeholder="Or enter a name"
+          <TextInput style={styles.input} accessibilityLabel={t('pName')} placeholder={t('pName')}
             placeholderTextColor="#536761" maxLength={40} editable={!blocked} value={draft.label}
             onChangeText={label => edit({...draft,label})} />
-          <Button label="Save" disabled={blocked || !draft.label.trim()} onPress={() => void change(draft.id
+          <Button label={t('pSave')} disabled={blocked || !draft.label.trim()} onPress={() => void change(draft.id
             ? {action:'rename', id:draft.id, label:draft.label}
             : {action:'save',latitude:draft.point.latitude,longitude:draft.point.longitude,label:draft.label})} />
-          <Button secondary disabled={busy} label="Cancel" onPress={reset} />
+          <Button secondary disabled={busy} label={t('pCancel')} onPress={reset} />
         </> : <>
-          <Text style={styles.heading}>Saved in this area</Text>
-          {!standalone && data.enabled && !pickup && !dropoff && <Text style={styles.muted}>Tap the map first to save Home, Work or a favourite.</Text>}
-          {data.enabled && pickup && <Button disabled={blocked} label="Save pickup" onPress={() => edit({point:pickup,label:''})} />}
-          {data.enabled && dropoff && <Button disabled={blocked} label="Save drop-off" onPress={() => edit({point:dropoff,label:''})} />}
+          <Text style={styles.heading}>{t('pArea')}</Text>
+          {!standalone && data.enabled && !pickup && !dropoff && <Text style={styles.muted}>{t('pHint')}</Text>}
+          {data.enabled && pickup && <Button disabled={blocked} label={t('pPickup')} onPress={() => edit({point:pickup,label:''})} />}
+          {data.enabled && dropoff && <Button disabled={blocked} label={t('pDrop')} onPress={() => edit({point:dropoff,label:''})} />}
           {data.saved.map(row)}
-          <Text style={styles.heading}>Recent destinations</Text>
-          <Text style={styles.muted}>{data.days ? 'Up to 10 map bookings from the last ' + data.days + ' days. Clearing places keeps your ride history.' : 'Recent destinations are off.'}</Text>
+          <Text style={styles.heading}>{t('pRecent')}</Text>
+          <Text style={styles.muted}>{data.days ? t('pInfo',{days:data.days}) : t('pOff')}</Text>
           {data.recent.map(row)}
-          {!!data.recent.length && <Button secondary disabled={blocked} label={remove==='all' ? 'Confirm clear recent' : 'Clear recent'}
+          {!!data.recent.length && <Button secondary disabled={blocked} label={remove==='all' ? t('pConfirm') : t('pClear')}
             onPress={() => remove==='all' ? void change({action:'clear'}) : confirm('all')} />}
         </>}
       </>}

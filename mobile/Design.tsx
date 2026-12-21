@@ -9,18 +9,38 @@ const aliases = {
   message:'chat', close:'x', power:'zap', key:'lock', location:'compass',
 } as const;
 export type IconName=keyof typeof icons|keyof typeof aliases;
+const arrowSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
 export function Icon({name,color=palette['brand-primary'],size=25}:{name:IconName;color?:string;size?:number}){
-  const asset=aliases[name as keyof typeof aliases]??name as keyof typeof icons;
-  return <SvgXml xml={icons[asset].replaceAll('currentColor',color)} width={size} height={size} accessible={false}/>;
+  const xml=name==='arrow'?arrowSvg:icons[aliases[name as keyof typeof aliases]??name as keyof typeof icons];
+  return <SvgXml xml={xml.replaceAll('currentColor',color)} width={size} height={size} accessible={false}/>;
 }
+let cachedReduced:boolean|null=null;
 export function useMotion(){
-  const [allowed,setAllowed]=useState(false);
-  useEffect(()=>{let alive=true;let reduced=true;let active=AppState.currentState==='active'||AppState.currentState===null;const update=()=>{if(alive)setAllowed(!reduced&&active);};
-    void AccessibilityInfo.isReduceMotionEnabled().then(value=>{reduced=value;update();}).catch(()=>{});
-    const motion=AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{reduced=value;update();});
+  const [allowed,setAllowed]=useState(()=>cachedReduced===false&&(AppState.currentState==='active'||AppState.currentState===null));
+  useEffect(()=>{let alive=true;let reduced=cachedReduced??true;let active=AppState.currentState==='active'||AppState.currentState===null;const update=()=>{if(alive)setAllowed(!reduced&&active);};
+    if(cachedReduced!==null)update();
+    void AccessibilityInfo.isReduceMotionEnabled().then(value=>{cachedReduced=value;reduced=value;update();}).catch(()=>{});
+    const motion=AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{cachedReduced=value;reduced=value;update();});
     const lifecycle=AppState.addEventListener('change',value=>{active=value==='active';update();});
     return()=>{alive=false;motion.remove();lifecycle.remove();};
   },[]);return allowed;
+}
+export function PulseHalo({children,active=true,color='#DC2626',radius=16}:{children:ReactNode;active?:boolean;color?:string;radius?:number}){
+  const motion=useMotion();
+  const pulse=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    if(!motion||!active){pulse.setValue(0);return;}
+    const animation=Animated.loop(Animated.sequence([
+      Animated.timing(pulse,{toValue:1,duration:950,easing:Easing.out(Easing.ease),useNativeDriver:true,isInteraction:false}),
+      Animated.timing(pulse,{toValue:0,duration:950,easing:Easing.in(Easing.ease),useNativeDriver:true,isInteraction:false}),
+    ]));
+    animation.start();
+    return()=>{animation.stop();pulse.setValue(0);};
+  },[motion,active,pulse]);
+  return <View style={{position:'relative'}}>
+    {active&&<Animated.View pointerEvents="none" style={{position:'absolute',inset:-3,borderRadius:radius+3,borderWidth:2,borderColor:color,opacity:pulse.interpolate({inputRange:[0,1],outputRange:[.18,.68]}),transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[1,1.03]})}]}}/>}
+    {children}
+  </View>;
 }
 export function Reveal({children,duration=240,pop=false}:{children:ReactNode;duration?:number;pop?:boolean}){
   const value=useRef(new Animated.Value(1)).current;
@@ -127,9 +147,11 @@ export function RouteSummary({pickup,dropoff}:{pickup:string;dropoff:string}){
   const {t}=useLanguage();
   return <View style={{gap:10,paddingVertical:5}}>{[{title:t('pickup'),value:pickup,icon:'pin' as const},{title:t('dropoff'),value:dropoff,icon:'route' as const}].map((row,i)=><View key={row.title} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:14,backgroundColor:i?'#fff0ce':'#e5f3ef',alignItems:'center',justifyContent:'center'}}><Icon name={row.icon}/></View><View style={{flex:1}}><Text style={{color:'#536761',fontSize:14,fontWeight:'600'}}>{row.title}</Text><Text style={{color:'#15352f',fontWeight:'700',fontSize:18}}>{row.value===t('currentLocation')?t('currentLocation'):row.value==='Current location'?t('currentLocation'):locationLabel(row.value,i?t('destinationPin'):t('pickupPin'))}</Text></View></View>)}</View>;
 }
-export function locationLabel(value:string,fallback:string){return !value.trim()||/^(unknown|undefined|null)( address)?$/i.test(value.trim())||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(value.trim())?fallback:value;}
+export function locationLabel(value:string,fallback:string){
+  value=value.trim().replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}(?:,\s*|\s+)/i,'');
+  return !value.trim()||/^(unknown|undefined|null)( address)?$/i.test(value.trim())||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(value.trim())?fallback:value;}
 export function Tile({icon,title,subtitle,onPress,disabled,accent}:{icon:IconName;title:string;subtitle?:string;accent?:string;onPress:()=>void;disabled?:boolean}){
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:accent?accent+'26':'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28} color={accent}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:76,backgroundColor:pressed?'#e3f0ea':'white',borderRadius:18,borderWidth:1,borderColor:'#dce7e2',shadowColor:'#0B3F36',shadowOffset:{width:0,height:4},shadowOpacity:0.08,shadowRadius:10,elevation:3,opacity:disabled?.5:1})}><View style={{padding:11,backgroundColor:accent?accent+'26':'#e6f1ed',borderRadius:14}}><Icon name={icon} size={28} color={accent}/></View><View style={{flex:1}}><Text style={{fontSize:19,color:'#173e38',fontWeight:'700'}}>{title}</Text>{subtitle&&<Text style={{fontSize:15,color:'#536761',marginTop:3}}>{subtitle}</Text>}</View><Icon name="arrow" size={20}/></Pressable>;
 }
 
 export function HeritageBackdrop(){
@@ -137,7 +159,7 @@ export function HeritageBackdrop(){
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{position:'absolute',inset:0}}>
       <Svg width="100%" height="100%">
         <Defs><LinearGradient id="hero" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0" stopColor="#082E27"/><Stop offset=".45" stopColor="#0E4A3F"/><Stop offset=".8" stopColor="#166B5B"/><Stop offset="1" stopColor="#1F836C"/>
+          <Stop offset="0" stopColor="#082E27"/><Stop offset="0.45" stopColor="#0E4A3F"/><Stop offset="0.8" stopColor="#166B5B"/><Stop offset="1" stopColor="#1F836C"/>
         </LinearGradient></Defs>
         <Rect width="100%" height="100%" fill="url(#hero)"/>
       </Svg>
@@ -174,7 +196,7 @@ export function MapLoading(){
     <View style={{width:100,height:5,borderRadius:99,overflow:'hidden',backgroundColor:palette['bg-surface-3']}}>
       <Animated.View style={{width:200,height:5,transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[-200,100]})}]}}>
         <Svg width={200} height={5}><Defs><LinearGradient id="mapShimmer" x1="0%" y1="0%" x2="100%" y2="0%">
-          <Stop offset=".2" stopColor={palette['bg-surface-3']}/><Stop offset=".5" stopColor={palette['brand-accent']}/><Stop offset=".8" stopColor={palette['bg-surface-3']}/>
+          <Stop offset="0.2" stopColor={palette['bg-surface-3']}/><Stop offset="0.5" stopColor={palette['brand-accent']}/><Stop offset="0.8" stopColor={palette['bg-surface-3']}/>
         </LinearGradient></Defs><Rect width={200} height={5} fill="url(#mapShimmer)"/></Svg>
       </Animated.View>
     </View>

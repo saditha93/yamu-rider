@@ -1,10 +1,11 @@
+import {sendEmailCode} from './emailAccess';
 import {useEffect,useRef,useState} from 'react';
 import {Pressable,Text,TextInput,View} from 'react-native';
 import {auth} from './client';
 import {Reveal} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 
 export function PhoneAccess({register,busy,error,verify,changeNumber=false,recover=false,emailRegistration=false}:{register:boolean;busy:boolean;error:string;verify?:(phone:string,code:string,name?:string)=>Promise<void>;changeNumber?:boolean;recover?:boolean;emailRegistration?:boolean}){
   const {t}=useLanguage();
@@ -40,7 +41,7 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
     pending.current=true;setSending(true);setSendError(false);
     try{
       const destination=emailFlow?email.trim():'+94'+local;
-      const {error}=emailFlow?await auth.auth.signInWithOtp({email:destination,options:{shouldCreateUser:emailRegistration}}):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
+      const {error}=emailFlow?await sendEmailCode(auth.auth,destination,emailRegistration):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
       if(error)throw error;
       setPhone(destination);setCode('');setShowProfile(false);setSeconds(60);setUntil(Date.now()+60000);
     }catch{setSendError(true);}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Text, TextInput, View } from 'react-native';
-import { Button, styles } from './Shell';
+import { Button, styles } from './Ui';
 import { fare } from './client';
 
 export type Window = { leadMinutes: number; horizonDays: number; serverTime: string };

@@ -4,7 +4,7 @@ import {palette} from './HeritageAssets';
 import {EmailChange} from './EmailChange';
 import {auth,request} from './client';
 import {useLanguage} from './Language';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 
 export function MobileProfile(){
   const {t}=useLanguage();

@@ -1,7 +1,7 @@
 import {useLanguage} from './Language';
 import {useEffect,useState} from 'react';
 import {AppState,Share,Text,View} from 'react-native';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 import {request} from './client';
 
 const shareSite=process.env.EXPO_PUBLIC_API_URL==='https://api-staging.yamu.taxi'?'https://downloads.yamu.taxi/share':'https://yamu.taxi/share';

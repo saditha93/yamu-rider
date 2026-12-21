@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {AppState,Text} from 'react-native';
 import {request} from './client';
-import {styles} from './Shell';
+import {styles} from './Ui';
 
 type Eta={seconds:number;calculatedAt:string;phase:string};
 export function TrafficEta({id,phase}:{id:string;phase:'assigned'|'in_progress'}){

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Text,TextInput,View,Share} from 'react-native';
 import {fare,request} from './client';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 import {useLanguage} from './Language';
 type Data={code:string;enabled:boolean;rewardMinor:number;referred:boolean;rewards:{code:string;rewardMinor:number;expiresAt:string;used:boolean}[]};
 export function Referrals(){
@@ -22,5 +22,5 @@ export function Referrals(){
  {!data.referred&&<><TextInput accessibilityLabel={t('referralCode')} style={styles.input} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={32}/><Button label={t('applyPromo')} disabled={busy||code.trim().length!==32} onPress={()=>void load({code})}/></>}
  </>}
  {data.rewards.map(r=><View key={r.code}><Text selectable style={styles.body}>{r.code} · {fare(r.rewardMinor)}</Text><Text style={styles.muted}>{r.used?'Used':new Date(r.expiresAt).toLocaleDateString()}</Text></View>)}</>}
- <Button secondary label="Refresh rewards" disabled={busy} onPress={()=>void load()}/></View>;
+ <Button secondary label={t('pReward')} disabled={busy} onPress={()=>void load()}/></View>;
 }

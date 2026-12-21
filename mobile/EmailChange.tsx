@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Text,TextInput,View} from 'react-native';
 import {auth} from './client';
 import {useLanguage} from './Language';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 export function EmailChange({current,done}:{current:string;done:()=>void}){
  const {t}=useLanguage();
  const [target,setTarget]=useState('');

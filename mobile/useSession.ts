@@ -1,3 +1,4 @@
+import {verifyEmailCode} from './emailAccess';
 import {authenticatePasskey} from './passkeys';
 import {localized} from './Language';
 import { disconnectPush } from './RideAlerts';
@@ -214,7 +215,7 @@ export function useSession(role: 'rider' | 'driver') {
     if(!auth)return;
     const client=auth.auth;
     await completeSignIn(async()=>{
-      const {error}=await client.verifyOtp({email,token,type:'email'});
+      const {error}=await verifyEmailCode(client,email,token);
       if(error){setError(localized('phoneCodeError'));return false;}
       return true;
     });
@@ -223,7 +224,7 @@ export function useSession(role: 'rider' | 'driver') {
   async function verifyEmailRegistration(email:string,token:string,name?:string){
     if(!auth||!name)return;
     await completeSignIn(async()=>{
-      const {error}=await auth!.auth.verifyOtp({email,token,type:'email'});
+      const {error}=await verifyEmailCode(auth!.auth,email,token);
       if(error){setError(localized('phoneCodeError'));return false;}
       try{await request('account/register',{role,name});}
       catch{await signOut(localized('registrationError'));return false;}

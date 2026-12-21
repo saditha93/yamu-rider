@@ -2,7 +2,7 @@ import {useLanguage} from './Language';
 import {useEffect,useState} from 'react';
 import {Text,View} from 'react-native';
 import {fare,type Trip} from './client';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 
 export function PickupWait({trip,disabled,onNoShow}:{trip:Trip;disabled:boolean;onNoShow?:()=>void}){
   const {t}=useLanguage();

@@ -134,3 +134,26 @@ test('biometric labels follow device capabilities',()=>{
   assert.equal(biometricLabel(false,false,true),'fingerprint');
   assert.equal(biometricLabel(false,true,true),'biometrics');
 });
+
+import {sendEmailCode,verifyEmailCode} from './emailAccess.ts';
+test('only registration can create accounts, invalid codes do not restore access, valid codes persist',async()=>{
+  const vault=mockVault(),sent=[];
+  const app=client(vault,async(url,init)=>{
+    const body=JSON.parse(init.body);
+    if(String(url).includes('/otp')){
+      sent.push([body.email,body.create_user]);
+      return Response.json({});
+    }
+    assert.ok(String(url).includes('/verify'));
+    assert.equal(body.type,'email');
+    if(body.token!=='01234567')return Response.json({message:'expired'},{status:403});
+    return Response.json(fakeSession());
+  });
+  const email='qa@example.invalid';
+  for(const create of [false,true])assert.equal((await sendEmailCode(app,' '+email,create)).error,null);
+  assert.deepEqual(sent,[[email,false],[email,true]]);
+  assert.ok((await verifyEmailCode(app,email,'00000000')).error);
+  assert.equal((await app.getSession()).data.session,null);
+  assert.equal((await verifyEmailCode(app,email,'01234567')).error,null);
+  assert.equal((await client(vault,async()=>{throw Error()}).getSession()).data.session.user.id,'test-id');
+});

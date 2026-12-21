@@ -4,7 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Icon,Reveal} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
-import {Button,styles,useForegroundRefresh} from './Shell';
+import {Button,styles,useForegroundRefresh} from './Ui';
 import {request} from './client';
 
 type Message={id:string;body:string;mine:boolean;sentAt:string};

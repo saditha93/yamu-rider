@@ -1,9 +1,10 @@
 import {useLanguage} from './Language';
 import {useEffect,useRef,useState} from 'react';
-import {Alert,AppState,Linking,Modal,Platform,ScrollView,Text,TextInput,View} from 'react-native';
+import {Alert,AppState,Linking,Modal,Platform,ScrollView,StatusBar,Text,TextInput,View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import {Icon} from './Design';
-import {Button,styles} from './Shell';
+import {Icon,PulseHalo} from './Design';
+import {Button,styles} from './Ui';
 import {request} from './client';
 import {currentPosition} from './position';
 
@@ -41,8 +42,8 @@ export function Safety({tripId}:{tripId?:string}){
     setIncident(await request<Incident>('safety/incident',{requestId:requestId.current,category,location}));requestId.current=undefined;
   })}]);}
   function message(contact:Contact){void run(async()=>{let body='Please check on me. I may need assistance on Yamu.';if(tripId){const share=await request<{token:string}>('trips/'+tripId+'/sharing',{action:'create'});body+=' Follow my ride: '+shareSite+'#'+share.token;}const separator=Platform.OS==='ios'?'&':'?';await Linking.openURL('sms:'+contact.phone+separator+'body='+encodeURIComponent(body));});}
-  return <><View style={{backgroundColor:'#fbe9e5',borderRadius:14,padding:6}}><Button secondary icon="shield" label={t('safety')} onPress={()=>setOpen(true)}/></View>
-    <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:22,paddingTop:55,gap:12,backgroundColor:'#f7f5ed',flexGrow:1}}>
+  return <><PulseHalo active={!!tripId} color="#DC2626" radius={14}><View style={{backgroundColor:'#fbe9e5',borderRadius:14,padding:6}}><Button secondary icon="shield" label={t('safety')} onPress={()=>setOpen(true)}/></View></PulseHalo>
+    <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><StatusBar barStyle="dark-content" backgroundColor="#f7f5ed"/><SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:'#f7f5ed'}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:22,paddingBottom:32,gap:12,backgroundColor:'#f7f5ed',flexGrow:1}}>
       <View style={{flexDirection:"row",alignItems:"center",gap:12}}><Icon name="shield" size={33}/><Text style={styles.title}>{t('safetyCenter')}</Text></View>
       {staging&&<Text style={styles.muted}>Staging · SOS incidents are test records.</Text>}
       <Text style={styles.body}>{t('emergencyHelp')}</Text>
@@ -54,5 +55,5 @@ export function Safety({tripId}:{tripId?:string}){
       {(contacts.length<5||edit)&&<><TextInput accessibilityLabel={t('contactName')} placeholder={t('contactName')} style={styles.input} value={name} onChangeText={setName} maxLength={80}/><TextInput accessibilityLabel="Contact phone" placeholder="Phone · +94…" style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={24}/><Button label={edit?'Update contact':'Save trusted contact'} disabled={busy||!name.trim()||!phone.trim()} onPress={save}/></>}
       {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
       <Button secondary label={t('closeSafety')} onPress={()=>setOpen(false)}/>
-    </ScrollView></Modal></>;
+    </ScrollView></SafeAreaView></Modal></>;
 }

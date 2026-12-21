@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Alert,Text,View} from 'react-native';
 import {request} from './client';
 import {useLanguage} from './Language';
-import {Button,styles} from './Shell';
+import {Button,styles} from './Ui';
 type Item={id:string;kind:'access'|'deletion';status:'pending'|'reviewing'|'closed';note?:string};
 export function PrivacyRequests(){
  const {t}=useLanguage();

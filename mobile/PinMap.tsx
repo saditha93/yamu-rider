@@ -5,11 +5,11 @@ import { GoogleMap, googleMapsEnabled, decodeRoute } from './GoogleMap';
 import { request } from './client';
 import { Places } from './Places';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { currentPosition } from './position';
-import { Button, styles } from './Shell';
+import { Button, styles } from './Ui';
 
 export type Point = { latitude: number; longitude: number };
 export type Area = { id: string; pickup: string; center?: Point; radiusKm?: number };
@@ -45,6 +45,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   const [focus,setFocus]=useState<Point>();
   const [names,setNames]=useState<Record<string,string|null>>({});
   const [lookingUp,setLookingUp]=useState<string[]>([]);
+  const [addressLimited,setAddressLimited]=useState(false);
   const [nameAttempt,setNameAttempt]=useState(0);
   const namesRef=useRef(names);namesRef.current=names;
   const remaining=useRef(12);
@@ -71,9 +72,9 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   }
   useEffect(()=>{
     mounted.current=true;const ctrl=new AbortController();
-    request<{enabled:boolean;saved:(Point&{label:string|null})[];recent:(Point&{label:string|null})[]}>('places/'+area.id,undefined,ctrl.signal).then(value=>{
+    request<{enabled:boolean;saved:(Point&{label:string|null;addressLabel?:string|null})[];recent:(Point&{label:string|null;addressLabel?:string|null})[]}>('places/'+area.id,undefined,ctrl.signal).then(value=>{
       if(ctrl.signal.aborted||!value.enabled)return;
-      setSaved([...value.saved,...value.recent].filter(p=>inside(p)).map(p=>({...p,label:p.label??'Recent destination'})));
+      setSaved([...value.saved,...value.recent].filter(p=>inside(p)).map(p=>({...p,label:p.label??p.addressLabel??'Recent destination'})));
     }).catch(()=>{});
     if(!initial?.pins.pickup)void Location.getForegroundPermissionsAsync().then(async permission=>{
       if(!permission.granted||!mounted.current||touchedPickup.current)return;
@@ -98,7 +99,9 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
         if(controller.signal.aborted)break;
         let label:string|null=null;
         try{label=(await request<{label:string|null}>('map-pin-address',{routeId:area.id,...point},controller.signal)).label;}
-        catch{}
+        catch(error){
+          if(!controller.signal.aborted&&error instanceof Error&&'code' in error&&error.code==='ADDRESS_LIMIT')setAddressLimited(true);
+        }
         if(controller.signal.aborted)break;
         const key=pointKey(point);
         namesRef.current={...namesRef.current,[key]:label};setNames(namesRef.current);
@@ -131,13 +134,14 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     return()=>{clearTimeout(timer);controller.abort();};
   },[query,editing,disabled,area.id]);
   const [road,setRoad]=useState<{signature:string;encodedPolyline:string}>();
+  const [roadLimited,setRoadLimited]=useState(false);
   const [routeError,setRouteError]=useState('');
   const [routeLoading,setRouteLoading]=useState(false);
   const pendingPlaceName=googleMapsEnabled&&([pins.pickup,pins.dropoff].some((point,index)=>point&&isGeneric(index===0?labels.pickupLabel:labels.dropoffLabel)&&!(pointKey(point) in names)));
   const signature=JSON.stringify({routeId:area.id,pickup:pins.pickup,dropoff:pins.dropoff,stops});
   useEffect(()=>{
-    setRouteError('');setRouteLoading(false);
-    if(!googleMapsEnabled||disabled||!pins.pickup||!pins.dropoff||editing)return;
+    setRouteError('');setRoadLimited(false);setRouteLoading(false);
+    if(!googleMapsEnabled||!pins.pickup||!pins.dropoff||editing)return;
     if(road?.signature===signature)return;
     const controller=new AbortController();
     const timer=setTimeout(async()=>{
@@ -145,11 +149,15 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
       try{
         const result=await request<{encodedPolyline:string}>('map-preview',JSON.parse(signature),controller.signal);
         if(!controller.signal.aborted)setRoad({signature,encodedPolyline:result.encodedPolyline});
-      }catch(error){if(!controller.signal.aborted)setRouteError(error instanceof Error?error.message:'Road route unavailable.');}
+      }catch(error){
+        if(controller.signal.aborted)return;
+        setRoadLimited(error instanceof Error&&'code' in error&&error.code==='ROAD_LIMIT');
+        setRouteError(error instanceof Error?error.message:t('roadError'));
+      }
       finally{if(!controller.signal.aborted)setRouteLoading(false);}
     },650);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[signature,editing,disabled]);
+  },[signature,editing]);
   const roadPath=road?.signature===signature?decodeRoute(road.encodedPolyline):undefined;
   async function locate(target:keyof Stops='pickup'){
     setLocating(true);setError('');touchedPickup.current=true;
@@ -193,12 +201,11 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
         </View>
         : <Text style={styles.muted}>Google Maps is unavailable in this build. Use a saved place or GPS to select a location.</Text>}
     </View>
-    {([pins.pickup,pins.dropoff,...stops].filter(Boolean) as Point[]).some(point=>names[pointKey(point)]===null)&&<Button secondary icon="refresh" label={t('retryPlaceName')} onPress={()=>{
+    {([pins.pickup,pins.dropoff,...stops].filter(Boolean) as Point[]).some(point=>names[pointKey(point)]===null)&&(addressLimited?<Text style={styles.muted}>{t('addressLimit')}</Text>:<Button secondary icon="refresh"  label={t('retryPlaceName')} onPress={()=>{
       const next=Object.fromEntries(Object.entries(namesRef.current).filter(([,label])=>label!==null));
       namesRef.current=next;setNames(next);setNameAttempt(value=>value+1);
-    }}/>}
-    {routeLoading&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding driving route…</Text>}
-    {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{routeError}</Text>}
+    }}/>) }
+    {routeLoading&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{t('pRoad')}</Text>}
     <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
       <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
@@ -208,16 +215,18 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
             <Icon name={key==='pickup'?'search':'navigation'} size={16}/>
           </Pressable>
         </View>
-        {key==='pickup'||(pins.pickup&&pins.dropoff)?<Pressable accessibilityRole="button"
+        <Pressable accessibilityRole="button"
           accessibilityLabel={key==='pickup'?t(locating?'locating':'useLocation'):t('swapRoute')}
-          disabled={disabled||locating} accessibilityState={{disabled:disabled||locating,busy:key==='pickup'&&locating}}
+          disabled={disabled||locating||(key==='dropoff'&&!(pins.pickup&&pins.dropoff))}
+          accessibilityState={{disabled:disabled||locating||(key==='dropoff'&&!(pins.pickup&&pins.dropoff)),busy:key==='pickup'&&locating}}
           onPress={key==='pickup'?()=>void locate():swapRoute}
-          style={({pressed})=>({width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:palette['bg-surface-3'],opacity:(pressed||disabled||locating)?0.5:1})}>
+          style={({pressed})=>({width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:palette['bg-surface-3'],opacity:(pressed||disabled||locating||(key==='dropoff'&&!(pins.pickup&&pins.dropoff)))?0.4:1})}>
           <Icon name={key==='pickup'?'compass':'swap'} size={19}/>
-        </Pressable>:null}
+        </Pressable>
       </View>)}
     </View></Reveal>
     {editing&&<Modal transparent animationType="none" onRequestClose={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}>
+      <StatusBar barStyle="dark-content" backgroundColor={palette['bg-surface']}/>
       <SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:palette['bg-canvas']}}>
         <Reveal duration={220}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:16,backgroundColor:palette['bg-surface'],borderBottomWidth:1,borderColor:palette.border}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:8,borderRadius:12,backgroundColor:active==='pickup'?palette['brand-primary-soft']:palette['brand-accent-soft']}}>
@@ -243,10 +252,10 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
             {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled||locating} onPress={()=>place(p,active,p.label,true)}
               style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,minHeight:60,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:14,backgroundColor:palette['bg-surface'],opacity:pressed?0.7:1})}>
               <View style={{width:35,height:35,borderRadius:11,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-2']}}><Icon name="mapPin" size={19}/></View>
-              <Text style={[styles.body,{flex:1}]}>{p.label}</Text><Icon name="navigation" size={17}/>
+              <Text style={[styles.body,{flex:1}]}>{p.label==='Recent destination'?t('pPin'):p.label}</Text><Icon name="navigation"  size={17}/>
             </Pressable>)}
-            {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>Finding places nearby…</Text>}
-            {!searching&&!suggestions.length&&<Text style={styles.muted}>{query.trim().length<3?'Type at least 3 letters or choose a map pin.':'No nearby matches. Try another name or the map.'}</Text>}
+            {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{t('pFinding')}</Text>}
+            {!searching&&!suggestions.length&&<Text style={styles.muted}>{t(query.trim().length<3?'pType':'pEmpty')}</Text>}
             {!!searchError&&<Text accessibilityRole="alert" style={styles.error}>{searchError}</Text>}
             {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           </ScrollView>
@@ -256,7 +265,8 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><View style={{flex:1}}><Text style={styles.muted}>Stop {i+1}</Text><Text style={styles.body}>{displayPlace(p)}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
     <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||!googleMapsEnabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
-    <Button icon="wallet" label={t('seePrice')} disabled={disabled||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>quote(pins.pickup!,pins.dropoff!,stops,labels)}/>
+    {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{roadLimited?t('roadLimit'):routeError}</Text>}
+    <Button icon="wallet" label={t('seePrice')} disabled={disabled||roadLimited||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>{setRouteError('');quote(pins.pickup!,pins.dropoff!,stops,labels);}}/>
     <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key,label)=>place(point,key,label,true)}/>
   </View>;
 }
