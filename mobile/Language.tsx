@@ -4,6 +4,18 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ changeEmail:['Change email','විද්‍යුත් තැපෑල වෙනස් කරන්න','மின்னஞ்சலை மாற்று'],
+ newEmail:['New email address','නව විද්‍යුත් තැපෑල','புதிய மின்னஞ்சல் முகவரி'],
+ verifyCurrentEmail:['Verify your current email','වත්මන් විද්‍යුත් තැපෑල තහවුරු කරන්න','தற்போதைய மின்னஞ்சலைச் சரிபார்'],
+ verifyNewEmail:['Verify your new email','නව විද්‍යුත් තැපෑල තහවුරු කරන්න','புதிய மின்னஞ்சலைச் சரிபார்'],
+ privacyTitle:['Privacy and account','පෞද්ගලිකත්වය සහ ගිණුම','தனியுரிமை மற்றும் கணக்கு'],
+ privacyAccess:['Request my data','මගේ දත්ත ඉල්ලන්න','எனது தரவைக் கோரு'],
+ privacyDeletion:['Request account deletion','ගිණුම මකා දැමීමට ඉල්ලන්න','கணக்கை நீக்கக் கோரு'],
+ privacyReview:['Our team will review your request and contact you before processing.','අපගේ කණ්ඩායම ඔබේ ඉල්ලීම සමාලෝචනය කර ඔබ හා සම්බන්ධ වනු ඇත.','எங்கள் குழு உங்கள் கோரிக்கையை மதிப்பாய்வு செய்து உங்களைத் தொடர்புகொள்ளும்.'],
+ privacySubmit:['Submit request','ඉල්ලීම යොමු කරන්න','கோரிக்கையைச் சமர்ப்பி'],
+ privacyPending:['Pending','අපේක්ෂිතයි','நிலுவையில்'],
+ privacyReviewing:['Under review','සමාලෝචනය වෙමින්','மதிப்பாய்வில்'],
+ privacyClosed:['Closed','වසා ඇත','மூடப்பட்டது'],
  profileDetails:['Profile details','පැතිකඩ විස්තර','சுயவிவர விவரங்கள்'],
  profileLoading:['Loading profile…','පැතිකඩ පූරණය වෙමින්…','சுயவிவரம் ஏற்றப்படுகிறது…'],
  saveProfile:['Save changes','වෙනස්කම් සුරකින්න','மாற்றங்களைச் சேமி'],

@@ -1,6 +1,7 @@
 import {enrollPasskey,supportsPasskeys} from './passkeys';
 import {PhoneAccess} from './PhoneAccess';
 import {MobileProfile} from './MobileProfile';
+import {PrivacyRequests} from './PrivacyRequests';
 import { Places } from './Places';
 import {Referrals} from './Referrals';
 import {languages,useLanguage,type Message} from './Language';
@@ -216,7 +217,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
         <Button secondary label={t('signOut')} onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         <View style={{display:!section&&!account?'flex':'none',gap:14}}>{children}</View>
-        {account&&<Reveal key="profile" duration={220}><Text style={styles.title}>{t('account')}</Text><MobileProfile/>{languagePicker}<Referrals/><View style={styles.card}><RideAlerts role={role}/>
+        {account&&<Reveal key="profile" duration={220}><Text style={styles.title}>{t('account')}</Text><MobileProfile/><PrivacyRequests/>{languagePicker}<Referrals/><View style={styles.card}><RideAlerts role={role}/>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button secondary disabled={busy} label={enabled ? 'Turn off biometric unlock' : 'Enable ' + label}
           onPress={() => void biometric(enabled ? 'disable' : 'enable')} />}

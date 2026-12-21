@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Text,TextInput,View} from 'react-native';
+import {EmailChange} from './EmailChange';
 import {auth,request} from './client';
 import {useLanguage} from './Language';
 import {Button,styles} from './Shell';
@@ -14,6 +15,7 @@ export function MobileProfile(){
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
   const [saved,setSaved]=useState(false);
+  const [editingEmail,setEditingEmail]=useState(false);
   const [attempt,setAttempt]=useState(0);
 
   useEffect(()=>{
@@ -50,6 +52,8 @@ export function MobileProfile(){
         editable={!busy} maxLength={100} onChangeText={value=>{setName(value);setSaved(false);}}/>
       <Button icon="check" label={t('saveProfile')} disabled={busy||!savedName||name.trim()===savedName||name.trim().length<2} onPress={()=>void save()}/>
       {!!email&&<><Text style={styles.muted}>{t('email')}</Text><Text style={styles.body}>{email}</Text></>}
+      <Button secondary label={t(editingEmail?'back':'changeEmail')} disabled={busy} onPress={()=>setEditingEmail(v=>!v)}/>
+      {editingEmail&&<EmailChange current={email} done={()=>{setEditingEmail(false);setAttempt(v=>v+1);}}/>}
       {!!phone&&<><Text style={styles.muted}>{t('phoneNumber')}</Text><Text style={styles.body}>{phone.startsWith('+')?phone:'+'+phone}</Text></>}
     </>}
     {saved&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t('profileSaved')}</Text>}
