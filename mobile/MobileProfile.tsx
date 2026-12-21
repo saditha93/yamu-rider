@@ -1,0 +1,59 @@
+import {useEffect,useState} from 'react';
+import {Text,TextInput,View} from 'react-native';
+import {auth,request} from './client';
+import {useLanguage} from './Language';
+import {Button,styles} from './Shell';
+
+export function MobileProfile(){
+  const {t}=useLanguage();
+  const [name,setName]=useState('');
+  const [savedName,setSavedName]=useState('');
+  const [email,setEmail]=useState('');
+  const [phone,setPhone]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const [saved,setSaved]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+
+  useEffect(()=>{
+    const controller=new AbortController();
+    setLoading(true);setFailed(false);
+    Promise.all([request<{name:string}>('account/profile',undefined,controller.signal),auth?.auth.getUser()])
+      .then(([profile,identity])=>{
+        if(controller.signal.aborted)return;
+        if(identity?.error||!identity?.data.user)throw Error();
+        setName(profile.name);setSavedName(profile.name);
+        setEmail(identity.data.user.email??'');
+        setPhone(identity.data.user.phone??'');
+      })
+      .catch(()=>{if(!controller.signal.aborted)setFailed(true);})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return()=>controller.abort();
+  },[attempt]);
+
+  async function save(){
+    if(busy||name.trim().length<2)return;
+    setBusy(true);setFailed(false);setSaved(false);
+    try{
+      const profile=await request<{name:string}>('account/profile',{name:name.trim()});
+      setName(profile.name);setSavedName(profile.name);setSaved(true);
+    }catch{setFailed(true);}
+    finally{setBusy(false);}
+  }
+
+  return <View style={styles.card}>
+    <Text accessibilityRole="header" style={styles.heading}>{t('profileDetails')}</Text>
+    {loading?<Text style={styles.muted}>{t('profileLoading')}</Text>:<>
+      <Text style={styles.body}>{t('registrationName')}</Text>
+      <TextInput accessibilityLabel={t('registrationName')} style={styles.input} autoComplete="name" value={name}
+        editable={!busy} maxLength={100} onChangeText={value=>{setName(value);setSaved(false);}}/>
+      <Button icon="check" label={t('saveProfile')} disabled={busy||!savedName||name.trim()===savedName||name.trim().length<2} onPress={()=>void save()}/>
+      {!!email&&<><Text style={styles.muted}>{t('email')}</Text><Text style={styles.body}>{email}</Text></>}
+      {!!phone&&<><Text style={styles.muted}>{t('phoneNumber')}</Text><Text style={styles.body}>{phone.startsWith('+')?phone:'+'+phone}</Text></>}
+    </>}
+    {saved&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t('profileSaved')}</Text>}
+    {failed&&<><Text accessibilityRole="alert" style={styles.error}>{t('profileError')}</Text>
+      <Button secondary label={t('profileReload')} disabled={busy} onPress={()=>setAttempt(value=>value+1)}/></>}
+  </View>;
+}

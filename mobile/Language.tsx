@@ -4,6 +4,12 @@ import * as SecureStore from 'expo-secure-store';
 export const languages={en:'English',si:'සිංහල',ta:'தமிழ்'} as const;
 type Language=keyof typeof languages;
 const messages={
+ profileDetails:['Profile details','පැතිකඩ විස්තර','சுயவிவர விவரங்கள்'],
+ profileLoading:['Loading profile…','පැතිකඩ පූරණය වෙමින්…','சுயவிவரம் ஏற்றப்படுகிறது…'],
+ saveProfile:['Save changes','වෙනස්කම් සුරකින්න','மாற்றங்களைச் சேமி'],
+ profileSaved:['Profile updated.','පැතිකඩ යාවත්කාලීන විය.','சுயவிவரம் புதுப்பிக்கப்பட்டது.'],
+ profileError:['Could not update your profile. Try again.','පැතිකඩ යාවත්කාලීන කළ නොහැක. නැවත උත්සාහ කරන්න.','சுயவிவரத்தைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'],
+ profileReload:['Reload profile','පැතිකඩ නැවත පූරණය කරන්න','சுயவிவரத்தை மீண்டும் ஏற்று'],
  usePasskey:['Sign in with passkey','Passkey සමඟ පිවිසෙන්න','கடவுச்சாவியுடன் உள்நுழைக'],
  addPasskey:['Add a passkey','Passkey එකක් එක් කරන්න','கடவுச்சாவியைச் சேர்'],
  passkeyAdded:['Passkey added.','Passkey එක් කරන ලදී.','கடவுச்சாவி சேர்க்கப்பட்டது.'],
