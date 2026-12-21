@@ -113,7 +113,7 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
   </View>;
 
   const { access, error, busy, signIn, signInWithPasskey, verifyPhone, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
-  const [authMode,setAuthMode]=useState<'email'|'phone'|'register'|'recover'>('email');
+  const [authMode,setAuthMode]=useState<'email'|'passkey'|'phone'|'register'|'recover'>('email');
   const [tourStep,setTourStep]=useState<number>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -174,9 +174,9 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
             <View style={styles.authBrand}><BrandEmblem size={26}/><Text style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text></View>
           </View>
           {tourStep===undefined&&<View style={[styles.authSegment,{flexDirection:'row',flexWrap:'wrap',gap:4}]} accessibilityRole="tablist">
-            {(['phone','register','recover','email'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:mode===authMode}}
+            {(['email',...(supportsPasskeys()?['passkey'] as const:[]),'phone','register','recover'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:mode===authMode}}
               disabled={busy} onPress={()=>setAuthMode(mode)} style={{flexGrow:1}}>
-              <Text style={[styles.authSegmentLabel,mode!==authMode&&{backgroundColor:'transparent',color:'white'}]}>{t(mode==='phone'?'phoneSignIn':mode==='register'?'phoneRegister':mode==='recover'?'recoverAccount':'email')}</Text>
+              <Text style={[styles.authSegmentLabel,mode!==authMode&&{backgroundColor:'transparent',color:'white'}]}>{t(mode==='passkey'?'usePasskey':mode==='phone'?'phoneSignIn':mode==='register'?'phoneRegister':mode==='recover'?'recoverAccount':'email')}</Text>
             </Pressable>)}
           </View>}
         </View>
@@ -228,6 +228,13 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           <Text accessibilityRole="header" style={styles.title}>{t(section==='rides'?'activity':'places')}</Text>
           {section==='rides'?<HistoryList/>:<PlacesTab/>}
         </Reveal>}
+      </> : authMode==='passkey' ? <>
+        <Reveal duration={230}><View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>{t('usePasskey')}</Text>
+          {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          <Button icon="shield" disabled={busy} label={t(busy?'signingIn':'continue')} onPress={()=>void signInWithPasskey()}/>
+        </View></Reveal>
+        {languagePicker}
       </> : authMode!=='email' ? <><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} recover={authMode==='recover'} verify={authMode==='recover'?verifyRecovery:verifyPhone}/>{languagePicker}</> : <>
         <Reveal duration={230}><View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
@@ -252,7 +259,6 @@ export function Shell({ role, children }: { role: 'rider' | 'driver'; children: 
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           <Button icon="lock" label={t(busy?'signingIn':'continue')} disabled={!email.trim() || !password || busy} onPress={() => void submit()} />
         </View></Reveal>
-        {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy} label={t('usePasskey')} onPress={()=>void signInWithPasskey()}/>}
         {languagePicker}
       </>}
     </ScrollView>
