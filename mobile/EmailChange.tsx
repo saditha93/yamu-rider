@@ -44,8 +44,8 @@ export function EmailChange({current,done}:{current:string;done:()=>void}){
   </>:<>
    <Text style={styles.body}>{t(step==='current'?'verifyCurrentEmail':'verifyNewEmail')}</Text>
    <Text style={styles.muted}>{step==='current'?current:target}</Text>
-   <TextInput style={styles.input} accessibilityLabel={t('recoveryCode')} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} value={code} onChangeText={v=>setCode(v.replace(/\D/g,'').slice(0,8))}/>
-   <Button disabled={busy||code.length!==8} label={t('phoneVerify')} onPress={()=>void confirm()}/>
+   <TextInput style={styles.input} accessibilityLabel={t('recoveryCode')} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} editable={!busy} value={code} onChangeText={v=>setCode(v.replace(/\D/g,'').slice(0,6))}/>
+   <Button disabled={busy||code.length!==6} label={t('phoneVerify')} onPress={()=>void confirm()}/>
   </>}
   {error&&<Text accessibilityRole="alert" style={styles.error}>{t('profileError')}</Text>}
  </View>;

@@ -4,10 +4,32 @@ import {Pressable,Text,TextInput,View} from 'react-native';
 import {auth} from './client';
 import {Reveal} from './Design';
 import {palette} from './HeritageAssets';
-import {useLanguage} from './Language';
+import {useLanguage,type Message} from './Language';
 import {Button,styles} from './Ui';
 
-export function PhoneAccess({register,busy,error,verify,changeNumber=false,recover=false,emailRegistration=false}:{register:boolean;busy:boolean;error:string;verify?:(phone:string,code:string,name?:string)=>Promise<void>;changeNumber?:boolean;recover?:boolean;emailRegistration?:boolean}){
+export function PhoneAccess({
+  register,
+  busy,
+  error,
+  verify,
+  changeNumber=false,
+  recover=false,
+  emailRegistration=false,
+  onUsePassword,
+  onUsePasskey,
+  onSwitchToRegister,
+}:{
+  register:boolean;
+  busy:boolean;
+  error:string;
+  verify?:(phone:string,code:string,name?:string)=>Promise<void>;
+  changeNumber?:boolean;
+  recover?:boolean;
+  emailRegistration?:boolean;
+  onUsePassword?:()=>void;
+  onUsePasskey?:()=>void;
+  onSwitchToRegister?:()=>void;
+}){
   const {t}=useLanguage();
   const [email,setEmail]=useState('');
   const [number,setNumber]=useState('');
@@ -18,16 +40,17 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
   const [channel,setChannel]=useState<'sms'|'whatsapp'>('sms');
   const [updated,setUpdated]=useState(false);
   const [changeError,setChangeError]=useState(false);
-  const [sendError,setSendError]=useState(false);
+  const [sendErrorKey,setSendErrorKey]=useState<Message>();
   const [sending,setSending]=useState(false);
   const [until,setUntil]=useState(0);
   const [seconds,setSeconds]=useState(0);
   const pending=useRef(false);
+  const codeInputRef=useRef<TextInput>(null);
   const local=number.replace(/^0/,'');
   const valid=(!(recover||emailRegistration)?/^7[0-9]{8}$/.test(local):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))&&(!emailRegistration||name.trim().length>=2);
   const disabled=busy||sending;
   const emailFlow=recover||emailRegistration;
-  const codeLength=emailFlow?8:6;
+  const codeLength=6;
   useEffect(()=>{
     if(!until)return;
     function update(){setSeconds(Math.max(0,Math.ceil((until-Date.now())/1000)));}
@@ -36,15 +59,37 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
     return()=>clearInterval(timer);
   },[until]);
 
+  useEffect(()=>{
+    if(!phone||showProfile||updated)return;
+    const timer=setTimeout(()=>codeInputRef.current?.focus(),160);
+    return()=>clearTimeout(timer);
+  },[phone,showProfile,updated]);
+
+  function handleCodeChange(raw:string){
+    const digits=raw.replace(/\D/g,'').slice(0,codeLength);
+    setCode(digits);
+  }
+
   async function send(){
     if(!auth||pending.current||busy||seconds>0||!valid)return;
-    pending.current=true;setSending(true);setSendError(false);
+    pending.current=true;setSending(true);setSendErrorKey(undefined);
     try{
-      const destination=emailFlow?email.trim():'+94'+local;
+      const destination=emailFlow?email.trim().toLowerCase():'+94'+local;
       const {error}=emailFlow?await sendEmailCode(auth.auth,destination,emailRegistration):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
-      if(error)throw error;
+      if(error){
+        const errCode=typeof (error as {code?:string}).code==='string'?(error as {code?:string}).code:'';
+        const errStatus=(error as {status?:number}).status;
+        if(emailFlow&&!emailRegistration&&(errCode==='otp_disabled'||/signups not allowed/i.test(error.message||''))){
+          setSendErrorKey('emailAccountNotFound');
+        }else if(emailFlow&&(errStatus===429||errCode==='over_email_send_rate_limit')){
+          setSendErrorKey('emailRateLimited');
+        }else{
+          setSendErrorKey(emailFlow?'emailDeliveryError':'phoneDeliveryError');
+        }
+        return;
+      }
       setPhone(destination);setCode('');setShowProfile(false);setSeconds(60);setUntil(Date.now()+60000);
-    }catch{setSendError(true);}
+    }catch{setSendErrorKey(emailFlow?'emailDeliveryError':'phoneDeliveryError');}
     finally{pending.current=false;setSending(false);}
   }
 
@@ -61,7 +106,7 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
   }
 
   return <Reveal duration={230}><View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>{t(emailRegistration?'completeRegistration':recover?'emailCodeSignIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
+    <Text accessibilityRole="header" style={styles.heading}>{t(emailRegistration?'completeRegistration':recover?'signIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
     {register&&!emailRegistration&&<View accessibilityLabel={t(showProfile?'registrationProfile':'registrationMobile')} style={{flexDirection:'row',gap:6}}>
       {[false,true].map(profile=><View key={String(profile)} style={{flex:1,height:5,borderRadius:5,
         backgroundColor:profile&&!showProfile?palette['bg-surface-3']:palette['brand-accent']}}/>)}
@@ -72,23 +117,38 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
       <Button icon="check" label={t('completeRegistration')} disabled={disabled||name.trim().length<2} onPress={()=>void confirm()}/>
       <Button secondary label={t('back')} disabled={disabled} onPress={()=>setShowProfile(false)}/>
     </>:updated?<Text accessibilityLiveRegion="polite" style={styles.body}>{t('mobileUpdated')}</Text>:phone?<><Text style={styles.body}>{phone}</Text>
-      <View style={{position:'relative'}}>
-        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{flexDirection:'row',gap:5}}>
-          {Array.from({length:codeLength},(_,i)=><Text key={i} style={{flex:1,textAlign:'center',paddingVertical:12,borderRadius:9,borderWidth:1,borderColor:palette.border,backgroundColor:palette['bg-surface-2'],fontFamily:'JetBrainsMono_700Bold',color:palette.ink}}>{code[i]??'•'}</Text>)}
+      <View style={{position:'relative',height:54}}>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{flexDirection:'row',gap:8,height:54}}>
+          {Array.from({length:codeLength},(_,i)=>{
+            const active=i===Math.min(code.length,codeLength-1);
+            const filled=i<code.length;
+            return <View key={i} style={{flex:1,height:54,alignItems:'center',justifyContent:'center',borderRadius:12,borderWidth:active?2:1.5,borderColor:active?palette['brand-primary']:filled?palette['brand-accent']:palette.border,backgroundColor:active?'#F0FAF9':palette['bg-surface-2']}}>
+              <Text style={{fontSize:22,fontFamily:'JetBrainsMono_700Bold',color:filled?palette.ink:palette['ink-secondary']}}>{code[i]??'•'}</Text>
+            </View>;
+          })}
         </View>
-        <TextInput value={code} onChangeText={value=>setCode(value.replace(/\D/g,'').slice(0,codeLength))} keyboardType="number-pad" autoComplete="one-time-code"
-          accessibilityLabel={t(emailFlow?'recoveryCode':'phoneCode')} editable={!disabled} style={{position:'absolute',inset:0,color:'transparent'}}/>
+        <TextInput ref={codeInputRef} value={code} onChangeText={handleCodeChange} maxLength={codeLength}
+          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" importantForAutofill="yes"
+          autoCorrect={false} spellCheck={false} caretHidden selectionColor="transparent" contextMenuHidden={false}
+          accessibilityLabel={t(emailFlow?'recoveryCode':'phoneCode')} editable={!disabled}
+          style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0.015,fontSize:1}}/>
+      </View>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+        <Text style={[styles.muted,{flex:1}]}>{t('otpPasteHint')}</Text>
+        {code.length>0&&<Pressable accessibilityRole="button" disabled={disabled} onPress={()=>{setCode('');codeInputRef.current?.focus();}} hitSlop={8}>
+          <Text style={[styles.authLink,{fontSize:13}]}>{t('clearCode')}</Text>
+        </Pressable>}
       </View>
       <Button icon="check" label={t(emailRegistration?'completeRegistration':register?'continue':'phoneVerify')} disabled={disabled||code.length!==codeLength}
         onPress={()=>{if(register&&!emailRegistration)setShowProfile(true);else void confirm();}}/>
       <Button secondary label={seconds?`${t('phoneResend')} (${seconds}s)`:t('phoneResend')} disabled={disabled||seconds>0} onPress={()=>void send()}/>
-      <Button secondary label={t(emailFlow?'back':'phoneEdit')} disabled={disabled} onPress={()=>{setPhone('');setCode('');setSendError(false);}}/>
+      <Button secondary label={t(emailFlow?'back':'phoneEdit')} disabled={disabled} onPress={()=>{setPhone('');setCode('');setSendErrorKey(undefined);}}/>
     </>:<>
       {emailFlow?<><Text style={styles.body}>{t(emailRegistration?'emailRegistrationHint':'emailCodeHint')}</Text>
-        {emailRegistration&&<><Text style={styles.body}>{t('registrationName')}</Text><TextInput style={styles.input} accessibilityLabel={t('registrationName')} autoComplete="name" value={name} onChangeText={setName} maxLength={100} editable={!disabled}/></>}
+        {emailRegistration&&<><Text style={styles.body}>{t('registrationName')}</Text><TextInput style={styles.input} accessibilityLabel={t('registrationName')} placeholder={t('registrationName')} placeholderTextColor={palette['ink-secondary']} autoComplete="name" value={name} onChangeText={setName} maxLength={100} editable={!disabled}/></>}
         <Text style={styles.body}>{t('email')}</Text>
-        <TextInput style={styles.input} accessibilityLabel={t('email')} autoComplete="email" keyboardType="email-address"
-          autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} editable={!disabled}/>
+        <TextInput style={styles.input} accessibilityLabel={t('email')} placeholder="name@example.com" placeholderTextColor={palette['ink-secondary']} autoComplete="email" keyboardType="email-address"
+          autoCapitalize="none" autoCorrect={false} value={email} onChangeText={v=>{setEmail(v);if(sendErrorKey)setSendErrorKey(undefined);}} editable={!disabled}/>
       </>:<><Text style={styles.body}>{t('phoneNumber')}</Text>
       <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
         <Text style={styles.heading}>+94</Text>
@@ -103,9 +163,14 @@ export function PhoneAccess({register,busy,error,verify,changeNumber=false,recov
       </View>}
       </>}
       <Button icon="message" label={seconds?`${t('phoneSend')} (${seconds}s)`:t('phoneSend')} disabled={disabled||seconds>0||!valid} onPress={()=>void send()}/>
+      {sendErrorKey==='emailAccountNotFound'&&onSwitchToRegister&&<Button secondary label={t('completeRegistration')} disabled={disabled} onPress={onSwitchToRegister}/>}
+      {recover&&onUsePassword&&<Pressable accessibilityRole="button" disabled={disabled} onPress={onUsePassword} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}>
+        <Text style={styles.authLink}>{t('usePasswordInstead')}</Text>
+      </Pressable>}
+      {recover&&onUsePasskey&&<Button secondary icon="shield" disabled={disabled} label={t('usePasskey')} onPress={onUsePasskey}/>}
     </>}
     {changeError&&<Text style={styles.error} accessibilityRole="alert">{t('phoneCodeError')}</Text>}
-    {sendError&&<Text style={styles.error} accessibilityRole="alert">{t(emailFlow?'emailDeliveryError':'phoneDeliveryError')}</Text>}
+    {sendErrorKey&&<Text style={styles.error} accessibilityRole="alert">{t(sendErrorKey)}</Text>}
     {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
   </View></Reveal>;
 }
