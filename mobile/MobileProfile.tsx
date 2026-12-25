@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {Text,TextInput,View} from 'react-native';
 import {palette} from './HeritageAssets';
 import {EmailChange} from './EmailChange';
+import {SavedCards,type SavedCard} from './SavedCards';
 import {auth,request} from './client';
 import {useLanguage} from './Language';
 import {Button,styles} from './Ui';
@@ -12,6 +13,7 @@ export function MobileProfile(){
   const [savedName,setSavedName]=useState('');
   const [email,setEmail]=useState('');
   const [phone,setPhone]=useState('');
+  const [cards,setCards]=useState<SavedCard[]>([]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
@@ -23,13 +25,14 @@ export function MobileProfile(){
   useEffect(()=>{
     const controller=new AbortController();
     setLoading(true);setFailed(false);
-    Promise.all([request<{name:string}>('account/profile',undefined,controller.signal),auth?.auth.getUser()])
-      .then(([profile,identity])=>{
+    Promise.all([request<{name:string}>('account/profile',undefined,controller.signal),auth?.auth.getUser(),request<SavedCard[]>('cards',undefined,controller.signal).catch(()=>null)])
+      .then(([profile,identity,savedCards])=>{
         if(controller.signal.aborted)return;
         if(identity?.error||!identity?.data.user)throw Error();
         setName(profile.name);setSavedName(profile.name);
         setEmail(identity.data.user.email??'');
         setPhone(identity.data.user.phone??'');
+        if(savedCards)setCards(savedCards);
       })
       .catch(()=>{if(!controller.signal.aborted)setFailed(true);})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
@@ -68,6 +71,11 @@ export function MobileProfile(){
       </>}
       <Button secondary icon="lock" label={t(editingEmail?'back':'changeEmail')} disabled={busy} onPress={()=>setEditingEmail(v=>!v)}/>
       {editingEmail&&<EmailChange current={email} done={()=>{setEditingEmail(false);setAttempt(v=>v+1);}}/>}
+      <View style={{gap:8,padding:12,borderRadius:16,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+        <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Payment Cards</Text>
+        <Text style={[styles.muted,{fontSize:12}]}>Save a Visa or Mastercard for quick card payments.</Text>
+        <SavedCards cards={cards} onChange={setCards} mode="rider"/>
+      </View>
     </>}
     {saved&&<Text accessibilityLiveRegion="polite" style={styles.body}>{t('profileSaved')}</Text>}
     {failed&&<><Text accessibilityRole="alert" style={styles.error}>{t('profileError')}</Text>
