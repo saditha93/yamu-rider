@@ -197,6 +197,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [bookingPanel,setBookingPanel]=useState<'fare'|'options'|'payment'>();
   const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
   const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,provider:'paypal',lkrPerUsd:300});
+  const [walletBalanceMinor,setWalletBalanceMinor]=useState(0);
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
@@ -250,16 +251,18 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         }
       } else {
         const started = revision.current;
-        const [available, reservations, vehicleCategories, paymentConfig] = await Promise.all([
+        const [available, reservations, vehicleCategories, paymentConfig, walletData] = await Promise.all([
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
           request<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
+          request<{balanceMinor:number}>('wallet',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip&&!additional.current) apply(active.trip);
           if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
+          if (walletData) setWalletBalanceMinor(walletData.balanceMinor ?? 0);
           if(vehicleCategories)setCategories(vehicleCategories);
           if(paymentConfig)setPaymentCfg(paymentConfig);
         }
@@ -396,8 +399,14 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           await Linking.openURL(session.checkoutUrl);
         })}/>}
       </View>}
+      {trip.paymentMethod==='wallet'&&trip.status!=='cancelled'&&<View style={{padding:13,borderRadius:15,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#6EE7B7',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+        <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Yamu Wallet</Text>
+        <View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:'#D1FAE5'}}>
+          <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>Paid</Text>
+        </View>
+      </View>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
-        <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):t('cash')}</Text>}
+        <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text>}
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={"driver-position:"+trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
@@ -417,8 +426,8 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         {quote.meters!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{(quote.meters/1000).toFixed(1)} km {quote.distanceSource==='road'?'road':'est.'}</Text></View>}
         {quote.durationSeconds!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>~{Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text></View>}
         <Pressable accessibilityRole="button" onPress={()=>setBookingPanel('payment')} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed?0.75:1})}>
-          <Icon name={paymentMethod==='card'?'wallet':'cash'} size={14} color="#047857"/>
-          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):t('cash')} ▾</Text>
+          <Icon name={paymentMethod==='card'||paymentMethod==='wallet'?'wallet':'cash'} size={14} color="#047857"/>
+          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):paymentMethod==='wallet'?'Yamu Wallet':t('cash')} ▾</Text>
         </Pressable>
       </View>}
       {!later&&vehiclePicker}
@@ -442,7 +451,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
                   {id:'card',title:'PayPal / Card (Visa · Mastercard)',subtitle:paymentCfg.cardEnabled?'Secure PayPal Checkout · Settled in USD':'PayPal Checkout · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
                   {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'qr',enabled:false},
-                  {id:'wallet',title:'Yamu Wallet',subtitle:'Balance LKR 0.00 · Coming soon',icon:'wallet',enabled:false},
+                  {id:'wallet',title:'Yamu Wallet',subtitle:walletBalanceMinor>=(quote?.fareMinor??0)&&walletBalanceMinor>0?`Balance ${fare(walletBalanceMinor)} · Instant pay`:`Balance ${fare(walletBalanceMinor)} · Need ${fare(quote?.fareMinor??0)}`,icon:'wallet',enabled:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0)},
                 ] as const).map(method=>{
                   const selected=paymentMethod===method.id;
                   return <Pressable key={method.id} accessibilityRole="button" disabled={!method.enabled}

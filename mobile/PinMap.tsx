@@ -39,6 +39,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   const [query,setQuery]=useState('');
   const [editing,setEditing]=useState(false);
   const [saved,setSaved]=useState<Suggestion[]>([]);
+  const [landmarks,setLandmarks]=useState<(Point&{id:string;name:string;category:string})[]>([]);
   const [remote,setRemote]=useState<Suggestion[]>([]);
   const [searching,setSearching]=useState(false);
   const [searchError,setSearchError]=useState('');
@@ -96,6 +97,9 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     request<{enabled:boolean;saved:(Point&{label:string|null;addressLabel?:string|null})[];recent:(Point&{label:string|null;addressLabel?:string|null})[]}>('places/'+area.id,undefined,ctrl.signal).then(value=>{
       if(ctrl.signal.aborted||!value.enabled)return;
       setSaved([...value.saved,...value.recent].filter(p=>inside(p)).map(p=>({...p,label:p.label??p.addressLabel??'Recent destination'})));
+    }).catch(()=>{});
+    request<(Point&{id:string;name:string;category:string})[]>('landmarks/'+area.id,undefined,ctrl.signal).then(rows=>{
+      if(!ctrl.signal.aborted&&Array.isArray(rows))setLandmarks(rows.filter(p=>inside(p)));
     }).catch(()=>{});
     if(!initial?.pins.pickup)void Location.getForegroundPermissionsAsync().then(async permission=>{
       if(!permission.granted||!mounted.current||touchedPickup.current)return;
@@ -262,6 +266,14 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
           <Icon name={key==='pickup'?'compass':'swap'} size={19}/>
         </Pressable>
       </View>)}
+      {landmarks.length>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:2}}>
+        {landmarks.map(lm=><Pressable key={lm.id} accessibilityRole="button" disabled={disabled}
+          onPress={()=>place({latitude:lm.latitude,longitude:lm.longitude},'pickup',lm.name,true)}
+          style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,paddingVertical:7,borderRadius:99,backgroundColor:palette['brand-primary-soft'],borderWidth:1,borderColor:palette.border,opacity:pressed?0.75:1})}>
+          <Icon name="mapPin" size={13} color={palette['brand-primary']}/>
+          <Text numberOfLines={1} style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{lm.name}</Text>
+        </Pressable>)}
+      </ScrollView>}
     </View></Reveal>
     {editing&&<Modal transparent animationType="none" onRequestClose={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}>
       <StatusBar barStyle="dark-content" backgroundColor={palette['bg-surface']}/>
