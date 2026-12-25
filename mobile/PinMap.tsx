@@ -44,6 +44,26 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   const [searchError,setSearchError]=useState('');
   const [focus,setFocus]=useState<Point>();
   const [nearby,setNearby]=useState<{drivers:(Point & {categoryCode:string;etaMinutes:number})[];nearestEtaMinutes:number|null}>({drivers:[],nearestEtaMinutes:null});
+  const [smoothDrivers,setSmoothDrivers]=useState<(Point & {categoryCode:string;etaMinutes:number})[]>([]);
+  const prevDriversRef=useRef<(Point & {categoryCode:string;etaMinutes:number})[]>([]);
+  useEffect(()=>{
+    const target=nearby.drivers;
+    const prev=prevDriversRef.current;
+    if(!prev.length||!target.length||prev.length!==target.length){
+      prevDriversRef.current=target;setSmoothDrivers(target);return;
+    }
+    let step=0;const steps=8;
+    const timer=setInterval(()=>{
+      step++;const k=step/steps;
+      setSmoothDrivers(target.map((d,i)=>({
+        ...d,
+        latitude:prev[i].latitude+(d.latitude-prev[i].latitude)*k,
+        longitude:prev[i].longitude+(d.longitude-prev[i].longitude)*k,
+      })));
+      if(step>=steps){prevDriversRef.current=target;clearInterval(timer);}
+    },120);
+    return()=>clearInterval(timer);
+  },[nearby.drivers]);
   const [names,setNames]=useState<Record<string,string|null>>({});
   const [lookingUp,setLookingUp]=useState<string[]>([]);
   const [addressLimited,setAddressLimited]=useState(false);
@@ -192,7 +212,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   return <View style={{gap:10}}>
     <View style={{display:editing?'none':'flex',gap:8}}>
       <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
-          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={nearby.drivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
+          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={smoothDrivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
           {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
               <View style={{width:7,height:7,borderRadius:4,backgroundColor:'#10B981'}}/>
@@ -201,12 +221,14 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
           </View>}
           <View pointerEvents="box-none" style={{position:'absolute',top:10,left:10,right:10,flexDirection:'row',alignItems:'center',gap:7}}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
-              {categories.map(category=><Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}
+              {categories.map(category=>{
+                const catEta=nearby.drivers.find(d=>d.categoryCode===category.code)?.etaMinutes;
+                return <Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}
                 disabled={disabled} onPress={()=>onCategory?.(category.code)} style={({pressed})=>({minHeight:38,paddingHorizontal:11,flexDirection:'row',alignItems:'center',gap:5,borderRadius:24,
                   backgroundColor:selectedCategory===category.code?palette['brand-primary']:'rgba(255,255,255,0.96)',borderWidth:1.5,borderColor:selectedCategory===category.code?palette['brand-accent']:palette.border,shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.12,elevation:3,opacity:pressed?0.75:1})}>
                 <Icon name={category.icon} size={16} color={selectedCategory===category.code?'white':palette['brand-primary']}/>
-                <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:selectedCategory===category.code?'white':palette.ink}}>{category.name}</Text>
-              </Pressable>)}
+                <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:selectedCategory===category.code?'white':palette.ink}}>{category.name}{catEta?` · ${catEta}m`:''}</Text>
+              </Pressable>;})}
             </ScrollView>
             <Pressable accessibilityRole="button" accessibilityLabel={t('useLocation')} disabled={disabled||locating} onPress={()=>void locate()}
               style={{width:42,height:42,borderRadius:21,backgroundColor:'rgba(255,255,255,0.96)',alignItems:'center',justifyContent:'center',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.14,elevation:3}}><Icon name="compass" size={21}/></Pressable>
