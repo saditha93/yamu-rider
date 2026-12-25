@@ -110,7 +110,10 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
           {!standalone && data.enabled && !pickup && !dropoff && <Text style={styles.muted}>{t('pHint')}</Text>}
           {data.enabled && pickup && <Button disabled={blocked} label={t('pPickup')} onPress={() => edit({point:pickup,label:''})} />}
           {data.enabled && dropoff && <Button disabled={blocked} label={t('pDrop')} onPress={() => edit({point:dropoff,label:''})} />}
-          {data.saved.map(row)}
+          {data.saved.length ? data.saved.map(row) : <View style={{padding:14,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border,flexDirection:'row',alignItems:'center',gap:10}}>
+            <View style={{width:36,height:36,borderRadius:10,backgroundColor:palette['brand-accent-soft'],alignItems:'center',justifyContent:'center'}}><Icon name="home" size={18}/></View>
+            <Text style={[styles.muted,{flex:1}]}>{t('pEmptySaved')}</Text>
+          </View>}
           <Text style={styles.heading}>{t('pRecent')}</Text>
           <Text style={styles.muted}>{data.days ? t('pInfo',{days:data.days}) : t('pOff')}</Text>
           {data.recent.map(row)}
