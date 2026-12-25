@@ -108,14 +108,7 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
       </View>
     </View>
     {photos.vehiclePhoto
-      ? <View style={{borderRadius:14,overflow:'hidden',position:'relative',backgroundColor:palette['bg-surface-3']}}>
-          <Image source={{uri:'data:image/jpeg;base64,'+photos.vehiclePhoto}} style={{width:'100%',height:165}} resizeMode="cover" accessibilityLabel="Assigned vehicle photo"/>
-          <View style={{position:'absolute',bottom:8,left:8,right:8,flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-            <View style={{paddingHorizontal:9,paddingVertical:4,borderRadius:99,backgroundColor:'rgba(15,61,62,0.86)'}}>
-              <Text numberOfLines={1} style={{color:'white',fontSize:11,fontFamily:'PlusJakartaSans_700Bold'}}>{identity.colour} {identity.vehicle} · {identity.plate}</Text>
-            </View>
-          </View>
-        </View>
+      ? <Image source={{uri:'data:image/jpeg;base64,'+photos.vehiclePhoto}} style={{width:'100%',height:165,borderRadius:14,backgroundColor:palette['bg-surface-3']}} resizeMode="cover" accessibilityLabel="Assigned vehicle photo"/>
       : <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:11,paddingVertical:9,borderRadius:12,backgroundColor:'rgba(255,255,255,0.65)',borderWidth:1,borderColor:palette.border}}>
           <Icon name={categoryIcons[trip.categoryCode??'standard']??'car'} size={18} color={palette['brand-primary']}/>
           <Text style={[styles.muted,{fontSize:12,flex:1}]}>{identity.colour} {identity.vehicle} ({identity.plate})</Text>
@@ -526,7 +519,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
                       <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6}}>
                         <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',flexShrink:1}]}>{method.title}</Text>
                         <View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:99,backgroundColor:method.enabled?'#D1FAE5':palette['brand-accent-soft']}}>
-                          <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:method.enabled?'#047857':'#92400E'}}>{method.enabled?'Active':'Soon'}</Text>
+                          <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:method.enabled?'#047857':'#92400E'}}>{method.enabled?'Active':method.id==='wallet'?'Low balance':'Soon'}</Text>
                         </View>
                       </View>
                       <Text style={[styles.muted,{fontSize:12}]}>{method.subtitle}</Text>
