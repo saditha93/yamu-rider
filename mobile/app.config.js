@@ -35,7 +35,7 @@ module.exports = {
   orientation: 'portrait',
   icon: './logo.png',
   scheme: application.id,
-  android: { package: application.id, ...(push ? {googleServicesFile:'./google-services.json'} : {}) },
+  android: { package: application.id, adaptiveIcon: { foregroundImage: './logo-adaptive.png', backgroundColor: '#0A3A31' }, ...(push ? {googleServicesFile:'./google-services.json'} : {}) },
   ios: { bundleIdentifier: application.id },
   owner: 'lotuspath',
   extra: { environment: variant, eas: { projectId: '9c66c8b9-3b44-4c83-a864-298151fad93c' } },
