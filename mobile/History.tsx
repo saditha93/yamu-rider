@@ -123,8 +123,19 @@ export function Rating({ id, initial, initialTip = 0 }: { id: string; initial?: 
   const [tipBusy, setTipBusy] = useState(false);
   const [stars, rate] = useState(0);
   const [comment, edit] = useState('');
+  const [tipPresets, setTipPresets] = useState<number[]>([10000, 20000, 50000]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    const ctrl = new AbortController();
+    request<{ tipPresetsLkr?: number[] }>('config/public', undefined, ctrl.signal)
+      .then(cfg => {
+        if (!ctrl.signal.aborted && Array.isArray(cfg.tipPresetsLkr) && cfg.tipPresetsLkr.length) {
+          setTipPresets(cfg.tipPresetsLkr.map(n => Math.round(n * 100)));
+        }
+      }).catch(() => {});
+    return () => ctrl.abort();
+  }, []);
   async function sendTip(amount: number) {
     setTipBusy(true);
     setError('');
@@ -145,7 +156,7 @@ export function Rating({ id, initial, initialTip = 0 }: { id: string; initial?: 
   const tipSection = <View style={{gap:8,padding:12,borderRadius:14,backgroundColor:'#FBF8F3',borderWidth:1,borderColor:'#E5DEC9'}}>
     <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold'}]}>Add a cash tip for your driver</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-      {[0, 10000, 20000, 50000].map(amount => {
+      {[0, ...tipPresets].map(amount => {
         const selected = tipSaved && tipMinor === amount;
         return <Pressable key={amount} accessibilityRole="button" accessibilityState={{selected}} disabled={tipBusy} onPress={() => void sendTip(amount)}
           style={({pressed})=>({paddingHorizontal:12,paddingVertical:9,borderRadius:99,borderWidth:1.5,borderColor:selected?'#0F3D3E':'#D8D0BE',backgroundColor:selected?'#FFE3A4':'white',opacity:pressed||tipBusy?0.6:1})}>
