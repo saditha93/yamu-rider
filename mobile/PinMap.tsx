@@ -213,10 +213,10 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     <View style={{display:editing?'none':'flex',gap:8}}>
       <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
           <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={smoothDrivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
-          {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12}}>
-            <View style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
+          {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12,right:12,alignItems:'flex-start'}}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:6,maxWidth:'100%',backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
               <View style={{width:7,height:7,borderRadius:4,backgroundColor:'#10B981'}}/>
-              <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{nearby.drivers.length} nearby · ~{nearby.nearestEtaMinutes??3} min pickup</Text>
+              <Text numberOfLines={1} style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12,flexShrink:1}}>{nearby.drivers.length} nearby · ~{nearby.nearestEtaMinutes??3} min pickup</Text>
             </View>
           </View>}
           <View pointerEvents="box-none" style={{position:'absolute',top:10,left:10,right:10,flexDirection:'row',alignItems:'center',gap:7}}>
