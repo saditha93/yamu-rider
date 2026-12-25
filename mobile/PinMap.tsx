@@ -216,7 +216,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   return <View style={{gap:10}}>
     <View style={{display:editing?'none':'flex',gap:8}}>
       <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
-          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={smoothDrivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
+          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={smoothDrivers} categoryCode={selectedCategory} focus={focus} fitRoute={!!(pins.pickup&&pins.dropoff)} height={mapHeight} choose={chooseMap}/>
           {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12,right:12,alignItems:'flex-start'}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:6,maxWidth:'100%',backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
               <View style={{width:7,height:7,borderRadius:4,backgroundColor:'#10B981'}}/>
@@ -266,7 +266,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
           <Icon name={key==='pickup'?'compass':'swap'} size={19}/>
         </Pressable>
       </View>)}
-      {landmarks.length>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:2}}>
+      {landmarks.length>0&&!pins.pickup&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:2}}>
         {landmarks.map(lm=><Pressable key={lm.id} accessibilityRole="button" disabled={disabled}
           onPress={()=>place({latitude:lm.latitude,longitude:lm.longitude},'pickup',lm.name,true)}
           style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,paddingVertical:7,borderRadius:99,backgroundColor:palette['brand-primary-soft'],borderWidth:1,borderColor:palette.border,opacity:pressed?0.75:1})}>
@@ -274,6 +274,10 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
           <Text numberOfLines={1} style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{lm.name}</Text>
         </Pressable>)}
       </ScrollView>}
+      {!!pins.pickup&&!!pins.dropoff&&<View style={{paddingTop:4,gap:8}}>
+        {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{roadLimited?t('roadLimit'):routeError}</Text>}
+        <Button icon="wallet" label={routeLoading?'Calculating route…':t('seePrice')} disabled={disabled||roadLimited||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||routeLoading} onPress={()=>{setRouteError('');quote(pins.pickup!,pins.dropoff!,stops,labels);}}/>
+      </View>}
     </View></Reveal>
     {editing&&<Modal transparent animationType="none" onRequestClose={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}>
       <StatusBar barStyle="dark-content" backgroundColor={palette['bg-surface']}/>
@@ -315,8 +319,10 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><View style={{flex:1}}><Text style={styles.muted}>Stop {i+1}</Text><Text style={styles.body}>{displayPlace(p)}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
     <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
-    {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{roadLimited?t('roadLimit'):routeError}</Text>}
-    <Button icon="wallet" label={t('seePrice')} disabled={disabled||roadLimited||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>{setRouteError('');quote(pins.pickup!,pins.dropoff!,stops,labels);}}/>
+    {!(pins.pickup&&pins.dropoff)&&<>
+      {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{roadLimited?t('roadLimit'):routeError}</Text>}
+      <Button icon="wallet" label={t('seePrice')} disabled={disabled||roadLimited||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>{setRouteError('');quote(pins.pickup!,pins.dropoff!,stops,labels);}}/>
+    </>}
     <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key,label)=>place(point,key,label,true)}/>
   </View>;
 }
