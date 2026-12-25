@@ -3,7 +3,7 @@ import {AppState,Pressable,StyleSheet,Text,View} from 'react-native';
 import {Icon,type IconName} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage} from './Language';
-import {fare,type Trip} from './client';
+import {auth,fare,type Trip} from './client';
 
 export const colors = { ink: palette.ink, teal: palette['brand-primary'], amber: palette['brand-accent'], paper: palette['bg-canvas'], muted: palette['ink-secondary'] };
 export const styles = StyleSheet.create({
@@ -64,11 +64,20 @@ const receiptStyles = StyleSheet.create({
 });
 
 
-export function useForegroundRefresh(load: (signal: AbortSignal) => Promise<void>) {
+export function notifySync(topic = 'dispatch') {
+  if (!auth) return;
+  try {
+    const ch = auth.channel('yamu:sync:' + topic);
+    void ch.send({ type: 'broadcast', event: 'sync', payload: { ts: Date.now() } }).catch(() => {});
+  } catch {}
+}
+
+export function useForegroundRefresh(load: (signal: AbortSignal) => Promise<void>, realtimeTopic?: string) {
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     let running = false;
+    let connected = false;
     async function poll() {
       if (running || controller.signal.aborted) return;
       clearTimeout(timer);
@@ -76,13 +85,21 @@ export function useForegroundRefresh(load: (signal: AbortSignal) => Promise<void
       try { if (AppState.currentState === 'active' || AppState.currentState === null) await load(controller.signal); }
       finally {
         running = false;
-        if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
+        if (!controller.signal.aborted) timer = setTimeout(poll, connected ? 15000 : 5000);
       }
     }
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') void poll();
     });
+    const channel = auth && realtimeTopic ? auth.channel('yamu:sync:' + realtimeTopic)
+      .on('broadcast', { event: 'sync' }, () => { void poll(); })
+      .subscribe(status => { connected = status === 'SUBSCRIBED'; }) : undefined;
     void poll();
-    return () => { controller.abort(); clearTimeout(timer); subscription.remove(); };
-  }, [load]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      subscription.remove();
+      if (auth && channel) void auth.removeChannel(channel);
+    };
+  }, [load, realtimeTopic]);
 }

@@ -20,7 +20,7 @@ import { Animated,Easing,useWindowDimensions,AppState, BackHandler, KeyboardAvoi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
-import {Button,CashReceipt,styles,useForegroundRefresh} from './Ui';
+import {Button,CashReceipt,notifySync,styles,useForegroundRefresh} from './Ui';
 
 type Route = Area & { dropoff: string };
 type Category={code:string;name:string;seats:number;multiplier:number};
@@ -263,12 +263,12 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
       if (!signal.aborted) { setLoaded(true); setStale(false); }
     } catch { if (!signal.aborted) setStale(true); }
   }, []);
-  useForegroundRefresh(refresh);
+  useForegroundRefresh(refresh, 'dispatch');
 
   async function action(work: () => Promise<void>) {
     if (pending.current) return;
     revision.current++; setError(''); pending.current = true; setBusy(true);
-    try { await work(); }
+    try { await work(); notifySync('dispatch'); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update your ride.'); }
     finally { pending.current = false; setBusy(false); }
   }
