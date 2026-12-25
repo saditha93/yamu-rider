@@ -450,7 +450,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
                 {([
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
                   {id:'card',title:'PayPal / Card (Visa · Mastercard)',subtitle:paymentCfg.cardEnabled?'Secure PayPal Checkout · Settled in USD':'PayPal Checkout · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
-                  {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'qr',enabled:false},
+                  {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'receipt',enabled:false},
                   {id:'wallet',title:'Yamu Wallet',subtitle:walletBalanceMinor>=(quote?.fareMinor??0)&&walletBalanceMinor>0?`Balance ${fare(walletBalanceMinor)} · Instant pay`:`Balance ${fare(walletBalanceMinor)} · Need ${fare(quote?.fareMinor??0)}`,icon:'wallet',enabled:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0)},
                 ] as const).map(method=>{
                   const selected=paymentMethod===method.id;
@@ -463,9 +463,9 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
                     <View style={{width:40,height:40,borderRadius:12,backgroundColor:selected?palette['brand-primary']:palette['bg-surface-3'],alignItems:'center',justifyContent:'center'}}>
                       <Icon name={method.icon as IconName} size={20} color={selected?'white':palette['brand-primary']}/>
                     </View>
-                    <View style={{flex:1,gap:2}}>
-                      <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-                        <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold'}]}>{method.title}</Text>
+                    <View style={{flex:1,minWidth:0,gap:2}}>
+                      <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6}}>
+                        <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',flexShrink:1}]}>{method.title}</Text>
                         <View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:99,backgroundColor:method.enabled?'#D1FAE5':palette['brand-accent-soft']}}>
                           <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:method.enabled?'#047857':'#92400E'}}>{method.enabled?'Active':'Soon'}</Text>
                         </View>

@@ -6,12 +6,12 @@ import {contour,icons,illustrations,logo,logoCab,logoLane,palette} from './Herit
 
 const aliases = {
   pin:'mapPin', wallet:'cash', arrow:'navigation', menu:'settings',
-  message:'chat', close:'x', power:'zap', key:'lock', location:'compass',
+  message:'chat', close:'x', power:'zap', key:'lock', location:'compass', qr:'receipt',
 } as const;
 export type IconName=keyof typeof icons|keyof typeof aliases;
 const arrowSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
 export function Icon({name,color=palette['brand-primary'],size=25}:{name:IconName;color?:string;size?:number}){
-  const xml=name==='arrow'?arrowSvg:icons[aliases[name as keyof typeof aliases]??name as keyof typeof icons];
+  const xml=(name==='arrow'?arrowSvg:icons[aliases[name as keyof typeof aliases]??name as keyof typeof icons])??icons.shield;
   return <SvgXml xml={xml.replaceAll('currentColor',color)} width={size} height={size} accessible={false}/>;
 }
 let cachedReduced:boolean|null=null;
