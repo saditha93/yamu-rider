@@ -196,7 +196,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [later,setLater] = useState(false);
   const [bookingPanel,setBookingPanel]=useState<'fare'|'options'|'payment'>();
   const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
-  const [cardEnabled,setCardEnabled]=useState(false);
+  const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,provider:'paypal',lkrPerUsd:300});
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
@@ -254,14 +254,14 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
-          request<{cardEnabled:boolean}>('payments/config',undefined,signal).catch(()=>null),
+          request<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip&&!additional.current) apply(active.trip);
           if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
           if(vehicleCategories)setCategories(vehicleCategories);
-          if(paymentConfig)setCardEnabled(paymentConfig.cardEnabled);
+          if(paymentConfig)setPaymentCfg(paymentConfig);
         }
       }
       if (!signal.aborted) { setLoaded(true); setStale(false); }
@@ -384,18 +384,20 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
       {['assigned','arrived','in_progress'].includes(trip.status) && <TripSharing key={'share:'+trip.id} id={trip.id}/>}
       {trip.paymentMethod==='card'&&trip.status!=='cancelled'&&<View style={{padding:13,borderRadius:15,backgroundColor:trip.paymentStatus==='paid'?'#E4F3EB':palette['bg-surface-2'],borderWidth:1,borderColor:trip.paymentStatus==='paid'?'#6EE7B7':palette.border,gap:8}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-          <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Stripe Card Payment</Text>
+          <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{paymentCfg.provider==='paypal'?'PayPal / Card Payment':'Card Payment'}</Text>
           <View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:trip.paymentStatus==='paid'?'#D1FAE5':trip.paymentStatus==='refunded'?'#E0E7FF':palette['brand-accent-soft']}}>
             <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:trip.paymentStatus==='paid'?'#047857':trip.paymentStatus==='refunded'?'#3730A3':'#92400E'}}>{trip.paymentStatus==='paid'?'Paid':trip.paymentStatus==='refunded'?'Refunded':'Payment due'}</Text>
           </View>
         </View>
-        {trip.paymentStatus!=='paid'&&trip.paymentStatus!=='refunded'&&<Button icon="wallet" label={'Pay '+fare(trip.fareMinor+(trip.tipMinor??0))+' by Card'} disabled={busy||stale} onPress={()=>void action(async()=>{
+        {trip.paymentStatus!=='paid'&&trip.paymentStatus!=='refunded'&&<Button icon="wallet" label={paymentCfg.provider==='paypal'
+          ? `Pay ${fare(trip.fareMinor+(trip.tipMinor??0))} (~$${Math.max(1,(trip.fareMinor+(trip.tipMinor??0))/100/(paymentCfg.lkrPerUsd??300)).toFixed(2)} USD) via PayPal`
+          : `Pay ${fare(trip.fareMinor+(trip.tipMinor??0))} by Card`} disabled={busy||stale} onPress={()=>void action(async()=>{
           const session=await request<{checkoutUrl:string}>('payments/trips/'+trip.id+'/checkout',{});
           await Linking.openURL(session.checkoutUrl);
         })}/>}
       </View>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
-        <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card (Stripe)':t('cash')}</Text>}
+        <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):t('cash')}</Text>}
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={"driver-position:"+trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
@@ -416,7 +418,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         {quote.durationSeconds!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>~{Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text></View>}
         <Pressable accessibilityRole="button" onPress={()=>setBookingPanel('payment')} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed?0.75:1})}>
           <Icon name={paymentMethod==='card'?'wallet':'cash'} size={14} color="#047857"/>
-          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?'Card (Stripe)':t('cash')} ▾</Text>
+          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?(paymentCfg.provider==='paypal'?'PayPal / Card':'Card'):t('cash')} ▾</Text>
         </Pressable>
       </View>}
       {!later&&vehiclePicker}
@@ -438,7 +440,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
               {bookingPanel==='payment'?<>
                 {([
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
-                  {id:'card',title:'Card (Visa / Mastercard)',subtitle:cardEnabled?'Secure Stripe Checkout · Instant receipt':'Stripe Checkout · Configuring keys',icon:'wallet',enabled:cardEnabled},
+                  {id:'card',title:'PayPal / Card (Visa · Mastercard)',subtitle:paymentCfg.cardEnabled?'Secure PayPal Checkout · Settled in USD':'PayPal Checkout · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
                   {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'qr',enabled:false},
                   {id:'wallet',title:'Yamu Wallet',subtitle:'Balance LKR 0.00 · Coming soon',icon:'wallet',enabled:false},
                 ] as const).map(method=>{
