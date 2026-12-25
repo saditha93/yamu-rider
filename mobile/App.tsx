@@ -194,7 +194,8 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const ride = useRef<Trip | undefined>(undefined);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [later,setLater] = useState(false);
-  const [bookingPanel,setBookingPanel]=useState<'fare'|'options'>();
+  const [bookingPanel,setBookingPanel]=useState<'fare'|'options'|'payment'>();
+  const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
@@ -398,7 +399,10 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
       {!later&&(quote.meters!=null||quote.durationSeconds!=null)&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
         {quote.meters!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{(quote.meters/1000).toFixed(1)} km {quote.distanceSource==='road'?'road':'est.'}</Text></View>}
         {quote.durationSeconds!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>~{Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text></View>}
-        <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12}]}>{t('cash')}</Text></View>
+        <Pressable accessibilityRole="button" onPress={()=>setBookingPanel('payment')} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed?0.75:1})}>
+          <Icon name="cash" size={14} color="#047857"/>
+          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{t('cash')} ▾</Text>
+        </Pressable>
       </View>}
       {!later&&vehiclePicker}
       {!later&&<Text style={styles.muted}>{t('cashAtDropoff')}</Text>}
@@ -410,13 +414,42 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
           <Reveal duration={260}><SafeAreaView edges={['bottom']} accessibilityViewIsModal style={{maxHeight:'100%',backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:16}}>
             <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-              <Text accessibilityRole="header" style={styles.heading}>{t(bookingPanel==='fare'?'fareDetails':'bookingOptions')}</Text>
+              <Text accessibilityRole="header" style={styles.heading}>{bookingPanel==='payment'?'Payment method':t(bookingPanel==='fare'?'fareDetails':'bookingOptions')}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('closeBookingPanel')} disabled={busy}
                 onPress={()=>setBookingPanel(undefined)}
                 style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close"/></Pressable>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10,paddingBottom:12}}>
-              {bookingPanel==='fare'?<>
+              {bookingPanel==='payment'?<>
+                {([
+                  {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
+                  {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'qr',enabled:false},
+                  {id:'card',title:'Card (Visa / Mastercard)',subtitle:'PayHere checkout · Coming soon',icon:'wallet',enabled:false},
+                  {id:'wallet',title:'Yamu Wallet',subtitle:'Balance LKR 0.00 · Coming soon',icon:'wallet',enabled:false},
+                ] as const).map(method=>{
+                  const selected=paymentMethod===method.id;
+                  return <Pressable key={method.id} accessibilityRole="button" disabled={!method.enabled}
+                    onPress={()=>{setPaymentMethod(method.id);setBookingPanel(undefined);}}
+                    style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:16,borderWidth:2,
+                      borderColor:selected?palette['brand-primary']:palette.border,
+                      backgroundColor:selected?'#E4F3EB':method.enabled?palette['bg-surface']:palette['bg-surface-2'],
+                      opacity:method.enabled?1:0.65}}>
+                    <View style={{width:40,height:40,borderRadius:12,backgroundColor:selected?palette['brand-primary']:palette['bg-surface-3'],alignItems:'center',justifyContent:'center'}}>
+                      <Icon name={method.icon as IconName} size={20} color={selected?'white':palette['brand-primary']}/>
+                    </View>
+                    <View style={{flex:1,gap:2}}>
+                      <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+                        <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold'}]}>{method.title}</Text>
+                        <View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:99,backgroundColor:method.enabled?'#D1FAE5':palette['brand-accent-soft']}}>
+                          <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:method.enabled?'#047857':'#92400E'}}>{method.enabled?'Active':'Soon'}</Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.muted,{fontSize:12}]}>{method.subtitle}</Text>
+                    </View>
+                    {selected&&<Icon name="check" size={20} color={palette['brand-primary']}/>}
+                  </Pressable>;
+                })}
+              </>:bookingPanel==='fare'?<>
                 {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
                 {quote.durationSeconds!=null && <Text style={styles.muted}>{t('travelTime')} · {Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text>}
                 {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
@@ -449,7 +482,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           setItems(result); setQuote(undefined); setLater(false); setAreaId(undefined); setDraft(undefined);
         })}/> : <>
       <Button icon="car" label={busy ? 'Requesting…' : [t('book'),quote.categoryName,fare(quote.fareMinor)].filter(Boolean).join(' · ')} disabled={expired || busy || stale || (guestName !== undefined && guestName.trim().length < 2)}
-        onPress={() => void action(async () => {const booked=await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim(), additionalRide:additional.current,discountMinor:quote.discountMinor??0 });additional.current=false;apply(booked);})} />
+        onPress={() => void action(async () => {const booked=await request<Trip>('trips', { quoteId: quote.id, guestName: guestName?.trim(), additionalRide:additional.current,discountMinor:quote.discountMinor??0, paymentMethod });additional.current=false;apply(booked);})} />
       <Button secondary label={t('changeVehicle')} disabled={busy} onPress={back}/>
       </>}
     </View></> : chooseCategory ? <>
