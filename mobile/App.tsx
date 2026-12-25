@@ -198,6 +198,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
   const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,provider:'paypal',lkrPerUsd:300});
   const [walletBalanceMinor,setWalletBalanceMinor]=useState(0);
+  const [announcementBanner,setAnnouncementBanner]=useState('');
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
   const [quote, setQuote] = useState<Quote>();
@@ -251,18 +252,20 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         }
       } else {
         const started = revision.current;
-        const [available, reservations, vehicleCategories, paymentConfig, walletData] = await Promise.all([
+        const [available, reservations, vehicleCategories, paymentConfig, walletData, pubCfg] = await Promise.all([
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
           request<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
           request<{balanceMinor:number}>('wallet',undefined,signal).catch(()=>null),
+          request<{announcementBanner?:string}>('config/public',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip&&!additional.current) apply(active.trip);
           if (started===revision.current && reservations) setItems(reservations);
           setRoutes(available);
           if (walletData) setWalletBalanceMinor(walletData.balanceMinor ?? 0);
+          if (pubCfg) setAnnouncementBanner(pubCfg.announcementBanner ?? '');
           if(vehicleCategories)setCategories(vehicleCategories);
           if(paymentConfig)setPaymentCfg(paymentConfig);
         }
@@ -352,6 +355,9 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   return <>
     {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={back} style={{width:48,height:48,borderRadius:15,backgroundColor:'white',alignItems:'center',justifyContent:'center',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.1,elevation:2}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={24}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1,fontSize:22}]}>{later?t('schedule'):quote?t('confirm'):chooseCategory?t('vehicle'):t('plan')}</Text></View>:trip?<Reveal key={trip.status}><Text accessibilityRole="header" style={styles.title}>{t(trip.status)}</Text></Reveal>:(!area?.center&&<Reveal key="home"><Text accessibilityRole="header" style={styles.title}>{t('whereTo')}</Text></Reveal>)}
 
+    {!!announcementBanner&&<View style={{padding:12,borderRadius:14,backgroundColor:palette['brand-accent-soft'],borderWidth:1,borderColor:palette['brand-accent']}}>
+      <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{announcementBanner}</Text>
+    </View>}
     {expired&&(quote||chooseCategory)&&<Text accessibilityRole="alert" style={styles.error}>{t('fareExpired')}</Text>}
     {stale && <View accessibilityRole="alert" style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,paddingVertical:9,borderRadius:14,backgroundColor:'#FFF4DB',borderWidth:1,borderColor:'#F3C669'}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={[styles.body,{flex:1,fontSize:13,color:'#7C4A03'}]}>{t('stale')}</Text></View>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}

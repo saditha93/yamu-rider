@@ -18,6 +18,7 @@ export function Safety({tripId}:{tripId?:string}){
   const [open,setOpen]=useState(false);
   const [contacts,setContacts]=useState<Contact[]>([]);
   const [incident,setIncident]=useState<Incident|null>(null);
+  const [cfg,setCfg]=useState<{emergencyPoliceNumber?:string;emergencyAmbulanceNumber?:string;supportPhone?:string;supportEmail?:string}>({});
   const [name,setName]=useState('');
   const [phone,setPhone]=useState('');
   const [edit,setEdit]=useState<string>();
@@ -28,7 +29,7 @@ export function Safety({tripId}:{tripId?:string}){
   useEffect(()=>{
     if(!open)return;
     let current=true;
-    async function refresh(){try{const [list,status]=await Promise.all([request<Contact[]>('safety/contacts'),request<{incident:Incident|null}>('safety/incident')]);if(current&&!pending.current){setContacts(list);setIncident(status.incident);}}catch{if(current)setError('Could not refresh safety information. Emergency calling remains available.');}}
+    async function refresh(){try{const [list,status,pub]=await Promise.all([request<Contact[]>('safety/contacts'),request<{incident:Incident|null}>('safety/incident'),request<{emergencyPoliceNumber?:string;emergencyAmbulanceNumber?:string;supportPhone?:string;supportEmail?:string}>('config/public').catch(()=>null)]);if(current&&!pending.current){setContacts(list);setIncident(status.incident);if(pub)setCfg(pub);}}catch{if(current)setError('Could not refresh safety information. Emergency calling remains available.');}}
     void refresh();const timer=setInterval(()=>void refresh(),5000);const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh();});
     return()=>{current=false;clearInterval(timer);sub.remove();};
   },[open]);
@@ -47,7 +48,10 @@ export function Safety({tripId}:{tripId?:string}){
       <View style={{flexDirection:"row",alignItems:"center",gap:12}}><Icon name="shield" size={33}/><Text style={styles.title}>{t('safetyCenter')}</Text></View>
       {staging&&<Text style={styles.muted}>Staging · SOS incidents are test records.</Text>}
       <Text style={styles.body}>{t('emergencyHelp')}</Text>
-      <Button icon="phone" label={t('police')} onPress={()=>dial('119',true)}/><Button icon="phone" label={t('ambulance')} onPress={()=>dial('1990',true)}/>
+      <Button icon="phone" label={`Police · ${cfg.emergencyPoliceNumber || '119'}`} onPress={()=>dial(cfg.emergencyPoliceNumber || '119',true)}/>
+      <Button icon="phone" label={`Ambulance · ${cfg.emergencyAmbulanceNumber || '1990'}`} onPress={()=>dial(cfg.emergencyAmbulanceNumber || '1990',true)}/>
+      {!!cfg.supportPhone&&<Button secondary icon="phone" label={`Yamu Support · ${cfg.supportPhone}`} onPress={()=>dial(cfg.supportPhone!)}/>}
+      {!!cfg.supportEmail&&<Text style={styles.muted}>Support email · {cfg.supportEmail}</Text>}
       <Text style={styles.heading}>{t('alertDispatch')}</Text>
       {incident&&!incident.resolvedAt?<View style={styles.card}><Text style={styles.heading}>{incident.acknowledgedAt?t('dispatchAcknowledged'):t('sosRecorded')}</Text><Text style={styles.body}>{incident.category} · #{incident.id.slice(0,8)}</Text></View>:<>{incident?.resolvedAt&&<Text style={styles.body}>Previous SOS resolved · {incident.resolution}</Text>}{categories.map(category=><Button key={category} icon="alert" secondary disabled={busy} label={category+' · SOS'} onPress={()=>report(category)}/>)}</>}
       <Text style={styles.heading}>{t('trustedContacts')}</Text><Text style={styles.muted}>Save up to five people. Call them or open a prepared text message. You choose when to send it with your phone.</Text>
