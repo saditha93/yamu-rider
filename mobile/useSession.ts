@@ -224,6 +224,14 @@ export function useSession(role: 'rider' | 'driver') {
     await completeSignIn(async()=>{
       const {error}=await verifyEmailCode(client,email,token);
       if(error){setError(localized('phoneCodeError'));return false;}
+      try{await request('me');}
+      catch(err){
+        if(err instanceof AccessDenied){
+          const fallbackName=email.trim().split('@')[0].replace(/[^a-zA-Z0-9 ]+/g,' ').trim().slice(0,40)||'Yamu Rider';
+          try{await request('account/register',{role,name:fallbackName.length>=2?fallbackName:'Yamu Rider'});}
+          catch{}
+        }
+      }
       return true;
     });
   }
