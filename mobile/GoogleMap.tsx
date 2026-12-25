@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {useLanguage} from './Language';
 import { Platform, View, Pressable, Text } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import { OpenMap } from './OpenMap';
 
 export function decodeRoute(value?:string):LatLng[]|undefined{
   if(!value)return;
@@ -79,11 +80,12 @@ export function GoogleMap({center,pickup,dropoff,driver,nearbyDrivers=[],categor
   const {t}=useLanguage();
   const [attempt,retry]=useState(0);
   const [timedOut,setTimedOut]=useState(false);
+  const [useOpenMap,setUseOpenMap]=useState(!googleMapsEnabled);
   useEffect(()=>{
-    if(loaded||!googleMapsEnabled)return;
-    const timer=setTimeout(()=>setTimedOut(true),12000);
+    if(loaded||!googleMapsEnabled||useOpenMap)return;
+    const timer=setTimeout(()=>{setTimedOut(true);setUseOpenMap(true);},12000);
     return ()=>clearTimeout(timer);
-  },[loaded,attempt]);
+  },[loaded,attempt,useOpenMap]);
   const motion=useMotion();
   const [phase,setPhase]=useState(0);
   const category=mapCategory(categoryCode);
@@ -118,7 +120,10 @@ export function GoogleMap({center,pickup,dropoff,driver,nearbyDrivers=[],categor
     if(follow && driver) map.current?.animateCamera({center:driver});
   },[follow,driver?.latitude,driver?.longitude]);
   useEffect(()=>{if(focus)map.current?.animateCamera({center:focus}, {duration:300});},[focus?.latitude,focus?.longitude]);
-  if(!googleMapsEnabled) return null;
+  if(!googleMapsEnabled || useOpenMap) {
+    return <OpenMap center={center} pickup={pickup} dropoff={dropoff} driver={driver} nearbyDrivers={nearbyDrivers}
+      stops={stops} route={route} searching={searching} choose={choose} follow={follow} focus={focus} height={height} fitRoute={fitRoute}/>;
+  }
   return <View onLayout={event=>setMapWidth(event.nativeEvent.layout.width)} style={{height,borderRadius:16,overflow:'hidden'}}>
     <MapView key={attempt} ref={map} provider={PROVIDER_GOOGLE} style={{flex:1}}
       initialRegion={{...center,latitudeDelta:0.04,longitudeDelta:0.04}}

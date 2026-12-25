@@ -99,7 +99,6 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   const namingSignature=JSON.stringify([...(pins.pickup&&isGeneric(labels.pickupLabel)?[pins.pickup]:[]),
     ...(pins.dropoff&&isGeneric(labels.dropoffLabel)?[pins.dropoff]:[]),...stops]);
   useEffect(()=>{
-    if(!googleMapsEnabled)return;
     const pending=(JSON.parse(namingSignature) as Point[]).filter(point=>!(pointKey(point) in namesRef.current));
     if(!pending.length){setLookingUp([]);return;}
     const controller=new AbortController();
@@ -192,8 +191,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   }
   return <View style={{gap:10}}>
     <View style={{display:editing?'none':'flex',gap:8}}>
-      {googleMapsEnabled
-        ? <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
+      <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
           <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={nearby.drivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
           {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
@@ -219,13 +217,12 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
             </View>
           </View>}
         </View>
-        : <Text style={styles.muted}>Google Maps is unavailable in this build. Use a saved place or GPS to select a location.</Text>}
     </View>
     {([pins.pickup,pins.dropoff,...stops].filter(Boolean) as Point[]).some(point=>names[pointKey(point)]===null)&&(addressLimited?<Text style={styles.muted}>{t('addressLimit')}</Text>:<Button secondary icon="refresh"  label={t('retryPlaceName')} onPress={()=>{
       const next=Object.fromEntries(Object.entries(namesRef.current).filter(([,label])=>label!==null));
       namesRef.current=next;setNames(next);setNameAttempt(value=>value+1);
     }}/>) }
-    <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:googleMapsEnabled&&!editing?-22:0}]}>
+    <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:!editing?-22:0}]}>
       <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
         <View style={{flex:1,minWidth:0,paddingHorizontal:10,paddingVertical:8,borderWidth:1.5,borderColor:editing&&active===key?palette['brand-primary']:palette.border,borderRadius:11,backgroundColor:palette['bg-surface']}}><Text style={{fontSize:13,fontWeight:'700',color:palette['ink-secondary']}}>{key==='pickup'?t('pickup'):t('destination')}</Text>
@@ -265,7 +262,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
             </View>
             <View style={{flexDirection:'row',gap:8}}>
               <View style={{flex:1}}><Button secondary icon="compass" label={t(locating?'locating':'useLocation')} disabled={disabled||locating} onPress={()=>void locate(active)}/></View>
-              <View style={{flex:1}}><Button secondary icon="mapPin" label={t('chooseMap')} disabled={!googleMapsEnabled||locating} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/></View>
+              <View style={{flex:1}}><Button secondary icon="mapPin" label={t('chooseMap')} disabled={locating} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/></View>
             </View>
             <Text style={styles.heading}>{query.trim()?t('nearby'):t('saved')}</Text>
             {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled||locating} onPress={()=>place(p,active,p.label,true)}
@@ -283,7 +280,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     </Modal>}
     {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {stops.map((p,i)=><View key={i} style={{flexDirection:'row',alignItems:'center',gap:12}}><Icon name="pin"/><View style={{flex:1}}><Text style={styles.muted}>Stop {i+1}</Text><Text style={styles.body}>{displayPlace(p)}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={'Remove stop '+(i+1)} disabled={disabled} onPress={()=>commit({...draftRef.current,stops:draftRef.current.stops.filter((_,j)=>i!==j)})} style={{padding:12}}><Icon name="close"/></Pressable></View>)}
-    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||!googleMapsEnabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
+    <Button icon="plus" secondary label={addingStop?'Tap map to place stop':t('addStop')} disabled={disabled||stops.length>=3||addingStop} onPress={()=>{setAddingStop(true);setEditing(false);setQuery('');Keyboard.dismiss();}}/>
     {!!routeError&&<Text accessibilityRole="alert" style={styles.error}>{roadLimited?t('roadLimit'):routeError}</Text>}
     <Button icon="wallet" label={t('seePrice')} disabled={disabled||roadLimited||locating||addingStop||editing||pendingPlaceName||lookingUp.length>0||!pins.pickup||!pins.dropoff} onPress={()=>{setRouteError('');quote(pins.pickup!,pins.dropoff!,stops,labels);}}/>
     <Places routeId={area.id} pickup={pins.pickup} dropoff={pins.dropoff} disabled={disabled||locating} choose={(point,key,label)=>place(point,key,label,true)}/>
