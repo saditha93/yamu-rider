@@ -82,18 +82,44 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
     return () => listener.remove();
   }, []);
   if (!identity) return <Text style={styles.error}>Vehicle details unavailable. Wait for confirmation before boarding.</Text>;
-  return <View style={{ backgroundColor: '#edf4ef', borderRadius: 16, padding: 15, gap: 10 }}>
+  return <View style={{ backgroundColor: '#edf4ef', borderRadius: 18, padding: 15, gap: 11, borderWidth: 1, borderColor: '#CDE4D6' }}>
     <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
       {photos.profilePhoto
-        ? <Image source={{uri:'data:image/jpeg;base64,'+photos.profilePhoto}} style={{width:54,height:54,borderRadius:27,borderWidth:2,borderColor:palette['brand-accent']}} accessibilityLabel="Driver portrait"/>
-        : <View style={{width:54,height:54,borderRadius:27,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}><Text style={[styles.heading,{color:'white'}]}>{identity.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</Text></View>}
-      <View style={{flex:1,gap:3}}>
-        <Text style={styles.heading}>{identity.name}</Text>
-        <Text style={styles.muted}>{identity.colour} {identity.vehicle}</Text>
-        <Text accessibilityLabel={'Registration plate '+identity.plate.split('').join(' ')} style={{fontFamily:'JetBrainsMono_700Bold',fontSize:19,color:palette['brand-primary']}}>{identity.plate}</Text>
+        ? <Image source={{uri:'data:image/jpeg;base64,'+photos.profilePhoto}} style={{width:56,height:56,borderRadius:28,borderWidth:2,borderColor:palette['brand-accent']}} accessibilityLabel="Driver portrait"/>
+        : <View style={{width:56,height:56,borderRadius:28,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}><Text style={[styles.heading,{color:'white'}]}>{identity.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</Text></View>}
+      <View style={{flex:1,minWidth:0,gap:3}}>
+        <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6}}>
+          <Text numberOfLines={1} style={[styles.heading,{flexShrink:1}]}>{identity.name}</Text>
+          {!!trip.categoryName&&<View style={{paddingHorizontal:8,paddingVertical:2,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{trip.categoryName}</Text>
+          </View>}
+        </View>
+        <Text numberOfLines={1} style={[styles.body,{fontSize:13,color:palette['ink-secondary']}]}>{identity.colour} · {identity.vehicle}</Text>
       </View>
     </View>
-    {photos.vehiclePhoto&&<Image source={{uri:'data:image/jpeg;base64,'+photos.vehiclePhoto}} style={{width:'100%',height:150,borderRadius:14,backgroundColor:palette['bg-surface-3']}} resizeMode="cover" accessibilityLabel="Assigned vehicle photo"/>}
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:12,paddingVertical:9,borderRadius:12,backgroundColor:'white',borderWidth:1.5,borderColor:palette['brand-accent']}}>
+      <View style={{gap:1}}>
+        <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:palette['ink-secondary'],letterSpacing:0.7}}>VEHICLE NUMBER</Text>
+        <Text accessibilityLabel={'Registration plate '+identity.plate.split('').join(' ')} style={{fontFamily:'JetBrainsMono_700Bold',fontSize:19,color:palette['brand-primary'],letterSpacing:1}}>{identity.plate}</Text>
+      </View>
+      <View style={{alignItems:'flex-end',gap:1,flexShrink:1}}>
+        <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:palette['ink-secondary'],letterSpacing:0.7}}>VEHICLE</Text>
+        <Text numberOfLines={1} style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette.ink}}>{identity.colour} {identity.vehicle}</Text>
+      </View>
+    </View>
+    {photos.vehiclePhoto
+      ? <View style={{borderRadius:14,overflow:'hidden',position:'relative',backgroundColor:palette['bg-surface-3']}}>
+          <Image source={{uri:'data:image/jpeg;base64,'+photos.vehiclePhoto}} style={{width:'100%',height:165}} resizeMode="cover" accessibilityLabel="Assigned vehicle photo"/>
+          <View style={{position:'absolute',bottom:8,left:8,right:8,flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+            <View style={{paddingHorizontal:9,paddingVertical:4,borderRadius:99,backgroundColor:'rgba(15,61,62,0.86)'}}>
+              <Text numberOfLines={1} style={{color:'white',fontSize:11,fontFamily:'PlusJakartaSans_700Bold'}}>{identity.colour} {identity.vehicle} · {identity.plate}</Text>
+            </View>
+          </View>
+        </View>
+      : <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:11,paddingVertical:9,borderRadius:12,backgroundColor:'rgba(255,255,255,0.65)',borderWidth:1,borderColor:palette.border}}>
+          <Icon name={categoryIcons[trip.categoryCode??'standard']??'car'} size={18} color={palette['brand-primary']}/>
+          <Text style={[styles.muted,{fontSize:12,flex:1}]}>{identity.colour} {identity.vehicle} ({identity.plate})</Text>
+        </View>}
     {trip.status !== 'in_progress' && <>
       <Text style={styles.muted}>{trip.guestName ? 'Ask your passenger to check the vehicle and plate before boarding. If they differ, keep the PIN private and cancel the ride.' : 'Check the vehicle and plate before boarding. If they differ, keep your PIN private and cancel the ride.'}</Text>
       {trip.status === 'arrived' && !!trip.pickupPin && !stale && (confirmed
