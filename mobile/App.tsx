@@ -162,14 +162,16 @@ function VehicleCard({category,option,selected,disabled,onPress,single}:{
   },[selected,motion,progress]);
   const accent=categoryAccents[category.code]??palette['brand-primary'];
   const tint=accent+(accent==='#FFB82E'?'33':'21');
+  const solidTint:Record<string,string>={standard:'#FFF8E6',tuk:'#FFF1EC',flex:'#E6F4F1',economy:'#E6F4F1',van:'#EEF2FF',xl:'#EEF2FF'};
+  const cardBg=selected?(solidTint[category.code]??'#FFF8E6'):palette['bg-surface'];
   return <Animated.View style={{width:single||width/fontScale<340?'100%':'48.5%',transform:[
     {translateY:Animated.multiply(progress,-2)},
     {scale:progress.interpolate({inputRange:[0,1],outputRange:[1,1.015]})}]}}>
     <Pressable accessibilityRole="button" accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress}
-      style={({pressed})=>({paddingHorizontal:11,paddingVertical:10,gap:5,borderWidth:2,borderRadius:18,
-        borderColor:selected?accent:palette.border,backgroundColor:selected?tint:palette['bg-surface'],
-        shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:selected?10:1},
-        shadowRadius:selected?11:2,shadowOpacity:selected?.14:.06,elevation:selected?3:1,opacity:pressed?.7:1})}>
+      style={({pressed})=>({paddingHorizontal:12,paddingVertical:11,gap:6,borderWidth:2,borderRadius:18,overflow:'hidden',
+        borderColor:selected?accent:palette.border,backgroundColor:cardBg,
+        shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:selected?6:1},
+        shadowRadius:selected?8:2,shadowOpacity:selected?.12:.05,elevation:selected?2:1,opacity:pressed?.75:1})}>
       <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
         <View style={{width:32,height:32,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:tint}}>
           <Icon name={categoryIcons[category.code]??'car'} color={accent} size={17}/>
@@ -455,7 +457,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
               {bookingPanel==='payment'?<>
                 {([
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
-                  {id:'card',title:'PayPal / Card (Visa · Mastercard)',subtitle:paymentCfg.cardEnabled?'Secure PayPal Checkout · Settled in USD':'PayPal Checkout · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
+                  {id:'card',title:'PayPal / Card',subtitle:paymentCfg.cardEnabled?'Visa · Mastercard · PayPal Checkout (USD)':'Visa · Mastercard · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
                   {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'receipt',enabled:false},
                   {id:'wallet',title:'Yamu Wallet',subtitle:walletBalanceMinor>=(quote?.fareMinor??0)&&walletBalanceMinor>0?`Balance ${fare(walletBalanceMinor)} · Instant pay`:`Balance ${fare(walletBalanceMinor)} · Need ${fare(quote?.fareMinor??0)}`,icon:'wallet',enabled:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0)},
                 ] as const).map(method=>{
