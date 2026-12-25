@@ -54,6 +54,7 @@ export function CashReceipt({ trip }: { trip: Trip }) {
   return <View style={receiptStyles.panel}>
     {!!trip.discountMinor&&<Text style={styles.body}>{t('originalFare')} {fare(trip.originalFareMinor??trip.fareMinor)} · {t('discount')} {fare(trip.discountMinor)}</Text>}
     <View style={{flexDirection:"row",gap:10,alignItems:"center"}}><Icon name="check" size={28}/><Text style={[styles.heading,{flex:1}]}>{t('cashReceived')} · {fare(trip.fareMinor)}</Text></View>
+    {!!trip.tipMinor&&<Text style={[styles.body,{color:palette['brand-primary'],fontFamily:'PlusJakartaSans_700Bold'}]}>Driver tip · {fare(trip.tipMinor)}</Text>}
     <Text style={styles.body}>{receiptTime.format(new Date(trip.cashRecordedAt))}</Text>
     <Text selectable style={styles.muted}>{t('receipt')} #{trip.id.slice(0, 12).toUpperCase()}</Text>
   </View>;

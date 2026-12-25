@@ -115,13 +115,26 @@ export function HistoryList({ onRebook }: { onRebook?: (draft: RebookDraft) => v
   </>;
 }
 
-export function Rating({ id, initial }: { id: string; initial?: Review | null }) {
+export function Rating({ id, initial, initialTip = 0 }: { id: string; initial?: Review | null; initialTip?: number }) {
   const {t}=useLanguage();
   const [review, setReview] = useState(initial);
+  const [tipMinor, setTipMinor] = useState(initialTip);
+  const [tipSaved, setTipSaved] = useState(initialTip > 0);
+  const [tipBusy, setTipBusy] = useState(false);
   const [stars, rate] = useState(0);
   const [comment, edit] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  async function sendTip(amount: number) {
+    setTipBusy(true);
+    setError('');
+    try {
+      const res = await request<{ tipMinor: number }>(`trips/${id}/tip`, { tipMinor: amount });
+      setTipMinor(res.tipMinor);
+      setTipSaved(true);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save tip.'); }
+    finally { setTipBusy(false); }
+  }
   async function send() {
     setBusy(true);
     setError('');
@@ -129,11 +142,26 @@ export function Rating({ id, initial }: { id: string; initial?: Review | null })
     catch (e) { setError(e instanceof Error ? e.message : 'Please retry.'); }
     finally { setBusy(false); }
   }
+  const tipSection = <View style={{gap:8,padding:12,borderRadius:14,backgroundColor:'#FBF8F3',borderWidth:1,borderColor:'#E5DEC9'}}>
+    <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold'}]}>Add a cash tip for your driver</Text>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+      {[0, 10000, 20000, 50000].map(amount => {
+        const selected = tipSaved && tipMinor === amount;
+        return <Pressable key={amount} accessibilityRole="button" accessibilityState={{selected}} disabled={tipBusy} onPress={() => void sendTip(amount)}
+          style={({pressed})=>({paddingHorizontal:12,paddingVertical:9,borderRadius:99,borderWidth:1.5,borderColor:selected?'#0F3D3E':'#D8D0BE',backgroundColor:selected?'#FFE3A4':'white',opacity:pressed||tipBusy?0.6:1})}>
+          <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold'}]}>{amount === 0 ? 'No tip' : '+' + fare(amount)}</Text>
+        </Pressable>;
+      })}
+    </View>
+    {tipSaved && tipMinor > 0 && <Text style={styles.muted}>Tip recorded · {fare(tipMinor)}</Text>}
+  </View>;
   if (review) return <>
+    {tipSection}
     <Text style={styles.heading}>Your rating · {review.stars}/5</Text>
     {!!review.comment && <Text style={styles.body}>{review.comment}</Text>}
   </>;
   return <>
+    {tipSection}
     <Text style={styles.heading}>{t('rateDriver')}</Text>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n + ' out of 5'}
