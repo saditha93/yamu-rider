@@ -21,6 +21,7 @@ import {palette} from './HeritageAssets';
 import {Button,colors,styles} from './Ui';
 
 export type PlaceSelection={routeId:string;point:Point;key:'pickup'|'dropoff';label?:string};
+export type RebookDraft={pickup:Point;dropoff:Point;stops:Point[];pickupLabel?:string;dropoffLabel?:string};
 function PlacesTab({choose}:{choose:(selection:PlaceSelection)=>void}){
   const {t}=useLanguage();
   const [areas,setAreas]=useState<{id:string;pickup:string;center?:unknown}[]>();
@@ -46,7 +47,7 @@ const tour: ReadonlyArray<{icon:IconName;title:Message}> = [
   {icon:'key',title:'tourPin'},
 ];
 
-export function Shell({ role, children, onChoosePlace }: { role: 'rider' | 'driver'; children: ReactNode;onChoosePlace?:(selection:PlaceSelection)=>boolean }) {
+export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'rider' | 'driver'; children: ReactNode;onChoosePlace?:(selection:PlaceSelection)=>boolean;onRebook?:(draft:RebookDraft)=>boolean }) {
   const {t,language,select}=useLanguage();
   const [languageBusy,setLanguageBusy]=useState(false);
   const [languageError,setLanguageError]=useState(false);
@@ -180,7 +181,7 @@ export function Shell({ role, children, onChoosePlace }: { role: 'rider' | 'driv
         <Button secondary disabled={busy} label={t('signOut')} onPress={() => {setAccount(false);setPasskeyMessage(undefined);void signOut();}} /></View></Reveal>}
         {section&&<Reveal key={section} duration={220}>
           <Text accessibilityRole="header" style={styles.title}>{t(section==='rides'?'activity':'places')}</Text>
-          {section==='rides'?<HistoryList/>:<PlacesTab choose={selection=>{if(onChoosePlace?.(selection)){setSection(undefined);scroll.current?.scrollTo({y:0,animated:false});}}}/>}
+          {section==='rides'?<HistoryList onRebook={draft=>{if(onRebook?.(draft)){setSection(undefined);scroll.current?.scrollTo({y:0,animated:false});}}}/>:<PlacesTab choose={selection=>{if(onChoosePlace?.(selection)){setSection(undefined);scroll.current?.scrollTo({y:0,animated:false});}}}/>}
         </Reveal>}
       </> : authMode==='passkey' ? <>
         <Reveal duration={230}><View style={styles.card}>

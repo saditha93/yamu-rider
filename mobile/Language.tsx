@@ -74,6 +74,7 @@ const messages={
  usePasswordInstead:['Sign in with password instead','මුරපදයෙන් පිවිසෙන්න','கடவுச்சொல்லுடன் உள்நுழைக'],
  otpPasteHint:['Type or long-press boxes to paste your 6-digit code','ඉලක්කම් 6 කේතය ටයිප් කරන්න හෝ දිගු ඔබා අලවන්න','6 இலக்கக் குறியீட்டை தட்டச்சு செய்யவும் அல்லது நீண்ட அழுத்தி ஒட்டவும்'],
  clearCode:['Clear','මකන්න','அழி'],
+ rebookRide:['Rebook','නැවත වෙන්කරන්න','மீண்டும் முன்பதிவு'],
  recoverAccount:['Recovery','ගිණුම ප්‍රතිසාධනය','கணக்கு மீட்பு'],
  recoveryHint:['Use the email linked to your account to request a sign-in code. After signing in, you can verify a new number in your account settings.','ගිණුමේ විද්‍යුත් තැපෑලට පිවිසුම් කේතයක් ඉල්ලන්න. පිවිසීමෙන් පසු ගිණුම් සැකසීම් තුළ නව අංකය තහවුරු කරන්න.','கணக்கின் மின்னஞ்சலுக்கு உள்நுழைவு குறியீட்டைக் கோரவும். உள்நுழைந்த பின் கணக்கு அமைப்புகளில் புதிய எண்ணைச் சரிபார்க்கவும்.'],
  changeMobile:['Change mobile number','ජංගම අංකය වෙනස් කරන්න','கைபேசி எண்ணை மாற்று'],

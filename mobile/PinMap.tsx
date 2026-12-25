@@ -29,7 +29,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
 }){
   const {t}=useLanguage();
   const {height}=useWindowDimensions();
-  const mapHeight=Math.min(320,Math.max(180,Math.round(height*0.34)));
+  const mapHeight=Math.min(440,Math.max(260,Math.round(height*0.48)));
   const [active,select]=useState<keyof Stops>(initial?.pins.pickup?'dropoff':'pickup');
   const [draft,setDraft]=useState<RideDraft>(initial??emptyDraft);
   const {pins,stops,labels}=draft;
@@ -180,24 +180,28 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     setEditing(false);setQuery('');setAddingStop(false);setError('');Keyboard.dismiss();
     commit(next);
   }
-  return <View style={{gap:12}}>
+  return <View style={{gap:10}}>
     <View style={{display:editing?'none':'flex',gap:8}}>
-      <Text style={styles.heading}>{addingStop?'Choose a stop':!pins.pickup?t('choosePickup'):!pins.dropoff?t('chooseDestination'):t('rideLocations')}</Text>
       {googleMapsEnabled
-        ? <View style={{position:'relative'}}>
+        ? <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
           <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
-          <View pointerEvents="box-none" style={{position:'absolute',top:9,left:9,right:9,flexDirection:'row',alignItems:'center',gap:7}}>
+          <View pointerEvents="box-none" style={{position:'absolute',top:10,left:10,right:10,flexDirection:'row',alignItems:'center',gap:7}}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
               {categories.map(category=><Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}
-                disabled={disabled} onPress={()=>onCategory?.(category.code)} style={({pressed})=>({minHeight:38,paddingHorizontal:10,flexDirection:'row',alignItems:'center',gap:5,borderRadius:24,
-                  backgroundColor:selectedCategory===category.code?palette['brand-primary']:'white',borderWidth:1.5,borderColor:selectedCategory===category.code?palette['brand-accent']:'white',opacity:pressed?0.75:1})}>
+                disabled={disabled} onPress={()=>onCategory?.(category.code)} style={({pressed})=>({minHeight:38,paddingHorizontal:11,flexDirection:'row',alignItems:'center',gap:5,borderRadius:24,
+                  backgroundColor:selectedCategory===category.code?palette['brand-primary']:'rgba(255,255,255,0.96)',borderWidth:1.5,borderColor:selectedCategory===category.code?palette['brand-accent']:palette.border,shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.12,elevation:3,opacity:pressed?0.75:1})}>
                 <Icon name={category.icon} size={16} color={selectedCategory===category.code?'white':palette['brand-primary']}/>
                 <Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:12,color:selectedCategory===category.code?'white':palette.ink}}>{category.name}</Text>
               </Pressable>)}
             </ScrollView>
             <Pressable accessibilityRole="button" accessibilityLabel={t('useLocation')} disabled={disabled||locating} onPress={()=>void locate()}
-              style={{width:42,height:42,borderRadius:21,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><Icon name="compass" size={21}/></Pressable>
+              style={{width:42,height:42,borderRadius:21,backgroundColor:'rgba(255,255,255,0.96)',alignItems:'center',justifyContent:'center',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.14,elevation:3}}><Icon name="compass" size={21}/></Pressable>
           </View>
+          {(addingStop||routeLoading)&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12,right:12,alignItems:'center'}}>
+            <View style={{backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:14,paddingVertical:7,borderRadius:99}}>
+              <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{addingStop?'Tap map to add a stop':t('pRoad')}</Text>
+            </View>
+          </View>}
         </View>
         : <Text style={styles.muted}>Google Maps is unavailable in this build. Use a saved place or GPS to select a location.</Text>}
     </View>
@@ -205,8 +209,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
       const next=Object.fromEntries(Object.entries(namesRef.current).filter(([,label])=>label!==null));
       namesRef.current=next;setNames(next);setNameAttempt(value=>value+1);
     }}/>) }
-    {routeLoading&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{t('pRoad')}</Text>}
-    <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
+    <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:googleMapsEnabled&&!editing?-22:0}]}>
       <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
         <View style={{flex:1,minWidth:0,paddingHorizontal:10,paddingVertical:8,borderWidth:1.5,borderColor:editing&&active===key?palette['brand-primary']:palette.border,borderRadius:11,backgroundColor:palette['bg-surface']}}><Text style={{fontSize:13,fontWeight:'700',color:palette['ink-secondary']}}>{key==='pickup'?t('pickup'):t('destination')}</Text>

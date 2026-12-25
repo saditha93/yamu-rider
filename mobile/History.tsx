@@ -46,8 +46,11 @@ function Report({ id, initial }: { id: string; initial: Issue | null }) {
   </>;
 }
 
-function Record({ item }: { item: Entry }) {
+type RebookDraft={pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops:{latitude:number;longitude:number}[];pickupLabel?:string;dropoffLabel?:string};
+function Record({ item, onRebook }: { item: Entry; onRebook?: (draft: RebookDraft) => void }) {
+  const {t}=useLanguage();
   const [expanded, setExpanded] = useState(false);
+  const canRebook=Boolean(onRebook&&item.mapDetails?.pickup&&item.mapDetails?.dropoff);
   return <View style={styles.card}>
     <Text style={styles.muted}>{when.format(new Date(item.endedAt))} · {item.status}</Text>
     <RouteSummary pickup={item.pickup} dropoff={item.dropoff}/>
@@ -55,8 +58,11 @@ function Record({ item }: { item: Entry }) {
       <Text style={styles.muted}>{item.cancellationReason ?? 'Cancelled'} · #{item.id.slice(0, 12).toUpperCase()}</Text>}
       {!!item.cancellationMinor&&<Text style={styles.body}>Uncollected cancellation fee · {fare(item.cancellationMinor)}</Text>}
       {!!item.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(item.waitingMinor)}</Text>}
-    <Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
-      onPress={() => setExpanded(v => !v)} />
+    <View style={{flexDirection:'row',gap:8}}>
+      {canRebook&&<View style={{flex:1}}><Button icon="car" label={t('rebookRide')} onPress={()=>onRebook?.({pickup:item.mapDetails!.pickup!,dropoff:item.mapDetails!.dropoff!,stops:item.mapDetails?.stops??[],pickupLabel:item.pickup,dropoffLabel:item.dropoff})}/></View>}
+      <View style={{flex:1}}><Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
+        onPress={() => setExpanded(v => !v)} /></View>
+    </View>
     <View style={{ display: expanded ? "flex" : "none", gap: 10 }}>
       {item.status === 'completed' && <Rating id={item.id} initial={item.review} />}
       <Report id={item.id} initial={item.issue} />
@@ -72,7 +78,7 @@ export function RideHistory() {
   </>;
 }
 
-export function HistoryList() {
+export function HistoryList({ onRebook }: { onRebook?: (draft: RebookDraft) => void } = {}) {
   const {t}=useLanguage();
   const [items, setItems] = useState<Entry[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -97,7 +103,7 @@ export function HistoryList() {
     <Text style={styles.heading}>{t('yourRides')}</Text>
     {busy ? <Text accessibilityLiveRegion="polite" style={styles.muted}>{t('loadingRides')}</Text> : failed ?
       <Button secondary label={t('retryHistory')} onPress={() => setQuery({...query})}/> :
-      items.length ? items.map(item=><Record key={item.id} item={item}/>) : <Text style={styles.muted}>{t('noHistory')}</Text>}
+      items.length ? items.map(item=><Record key={item.id} item={item} onRebook={onRebook}/>) : <Text style={styles.muted}>{t('noHistory')}</Text>}
     {(query.cursors.length>1||next)&&<View style={{gap:8}}>
       {query.cursors.length>1&&<Button secondary label={t('newerRides')} disabled={busy} onPress={()=>{
         setBusy(true);setQuery({cursors:query.cursors.slice(0,-1)});

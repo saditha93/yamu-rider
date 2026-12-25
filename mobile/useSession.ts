@@ -27,10 +27,12 @@ export function useSession(role: 'rider' | 'driver') {
   const clearing = useRef(false);
   const checking = useRef(false);
   const blocked = useRef(false);
+  const ready = useRef(false);
 
   const signOut = useCallback(async (message = '') => {
     if (!auth || clearing.current) return;
     clearing.current = true;
+    ready.current = false;
     protectedAccount.current = false;
     unlocked.current = '';
     identity.current = '';
@@ -72,13 +74,16 @@ export function useSession(role: 'rider' | 'driver') {
       protectedAccount.current = preference === 'enabled';
       setEnabled(protectedAccount.current);
       const screen = nextScreen(preference, !!method, unlocked.current === id);
-      if (screen === 'locked') { setAccess('locked'); return; }
+      if (screen === 'locked') { ready.current = false; setAccess('locked'); return; }
       await verifyAccess(role, () => request('me'));
-      if (generation.current === ticket) setAccess(screen);
+      if (generation.current === ticket) {
+        ready.current = screen === 'ready';
+        setAccess(screen);
+      }
     } catch (failure) {
       if (generation.current !== ticket) return;
       if (recoveryAction(failure) === 'clear' && failure instanceof AccessDenied) await signOut(failure.message);
-      else setAccess('retry');
+      else if (!ready.current) setAccess('retry');
     } finally { checking.current = false; }
   }, [role, signOut]);
 
@@ -91,6 +96,7 @@ export function useSession(role: 'rider' | 'driver') {
       if (event === 'SIGNED_OUT' && !clearing.current) {
         void disconnectPush();
         generation.current++;
+        ready.current = false;
         identity.current = unlocked.current = '';
         setEnabled(false);
         setNotice('');
@@ -103,6 +109,7 @@ export function useSession(role: 'rider' | 'driver') {
       if (state === 'active') {
         const relock = needsLock(leftAt.current, Date.now()) && protectedAccount.current && !!unlocked.current;
         if (relock) {
+          ready.current = false;
           unlocked.current = '';
           generation.current++;
           setAccess('locked');
@@ -165,7 +172,7 @@ export function useSession(role: 'rider' | 'driver') {
         setAccess('checking');
         checking.current = false;
         await restore();
-      } else setAccess('ready');
+      } else { ready.current = true; setAccess('ready'); }
     } catch {
       setNotice('Could not verify your identity. Try again or use your password.');
     } finally {
@@ -226,9 +233,14 @@ export function useSession(role: 'rider' | 'driver') {
     await completeSignIn(async()=>{
       const {error}=await verifyEmailCode(auth!.auth,email,token);
       if(error){setError(localized('phoneCodeError'));return false;}
-      try{await request('account/register',{role,name});}
-      catch{await signOut(localized('registrationError'));return false;}
-      return true;
+      for(let attempt=0;attempt<2;attempt++){
+        try{await request('account/register',{role,name});return true;}
+        catch(err){
+          if(err instanceof AccessDenied||attempt===1){await signOut(localized('registrationError'));return false;}
+          await new Promise(resolve=>setTimeout(resolve,1200));
+        }
+      }
+      return false;
     });
   }
 

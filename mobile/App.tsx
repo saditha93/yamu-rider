@@ -19,7 +19,7 @@ import { useEffect, useCallback, useRef, useState } from 'react';
 import { Animated,Easing,useWindowDimensions,AppState, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
-import {Shell,type PlaceSelection} from './Shell';
+import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
 import {Button,CashReceipt,styles,useForegroundRefresh} from './Ui';
 
 type Route = Area & { dropoff: string };
@@ -185,7 +185,7 @@ function VehicleCard({category,option,selected,disabled,onPress,single}:{
   </Animated.View>;
 }
 
-function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelectionHandled:()=>void}) {
+function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?:PlaceSelection;onSelectionHandled:()=>void;rebook?:RebookDraft;onRebookHandled:()=>void}) {
   const {t}=useLanguage();
   const [trip, setTrip] = useState<Trip>();
   const [activeRides,setActiveRides]=useState<Trip[]>([]);
@@ -301,14 +301,26 @@ function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelec
     });
     setPlaceRevision(value=>value+1);onSelectionHandled();
   },[selection,loaded]);
+  useEffect(()=>{
+    if(!rebook||!loaded)return;
+    if(trip&&!['completed','cancelled'].includes(trip.status)){setError('Finish the current ride before rebooking.');onRebookHandled();return;}
+    const targetArea=mapAreas[0];
+    if(!targetArea){onRebookHandled();return;}
+    additional.current=false;ride.current=undefined;setTrip(undefined);setAreaPicker(false);
+    setAreaId(targetArea.id);setQuote(undefined);setChooseCategory(false);setLater(false);setGuestName(undefined);
+    setDraft({pins:{pickup:rebook.pickup,dropoff:rebook.dropoff},stops:rebook.stops,labels:{pickupLabel:rebook.pickupLabel,dropoffLabel:rebook.dropoffLabel}});
+    setPlaceRevision(value=>value+1);onRebookHandled();
+  },[rebook,loaded]);
   function begin(){setError('');setGuestName(additional.current?'':undefined);setDraft(undefined);if(mapAreas.length===1)setAreaId(mapAreas[0].id);else setAreaPicker(true);}
   function compareFares(routeId:string,plan?:RideDraft){
     void action(async()=>{
       const prices=await request<Quote[]>(plan?'map-quotes':'quotes',{
         routeId,compare:true,...(plan?{...plan.pins,stops:plan.stops,...plan.labels}:{}),
       });
-      setOffers(prices);setExpired(false);setPromo('');setQuote(undefined);
-      setChooseCategory(true);
+      setOffers(prices);setExpired(false);setPromo('');
+      const best=prices.find(q=>q.categoryCode===preferredCategory)??prices[0];
+      if(best){setQuote(best);setPreferredCategory(best.categoryCode);setChooseCategory(false);}
+      else{setQuote(undefined);setChooseCategory(true);}
     });
   }
   function selectVehicle(option:Quote){
@@ -331,10 +343,10 @@ function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelec
     })}
   </View>;
   return <>
-    {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={back} style={{width:52,height:52,borderRadius:17,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={28}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{later?t('schedule'):quote?t('confirm'):chooseCategory?t('vehicle'):t('plan')}</Text></View>:<Reveal key={trip?.status??"home"}><Text accessibilityRole="header" style={styles.title}>{trip?t(trip.status):t('whereTo')}</Text></Reveal>}
+    {planning?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} disabled={busy} onPress={back} style={{width:48,height:48,borderRadius:15,backgroundColor:'white',alignItems:'center',justifyContent:'center',shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:2},shadowRadius:6,shadowOpacity:0.1,elevation:2}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="arrow" size={24}/></View></Pressable><Text accessibilityRole="header" style={[styles.title,{flex:1,fontSize:22}]}>{later?t('schedule'):quote?t('confirm'):chooseCategory?t('vehicle'):t('plan')}</Text></View>:trip?<Reveal key={trip.status}><Text accessibilityRole="header" style={styles.title}>{t(trip.status)}</Text></Reveal>:(!area?.center&&<Reveal key="home"><Text accessibilityRole="header" style={styles.title}>{t('whereTo')}</Text></Reveal>)}
 
     {expired&&(quote||chooseCategory)&&<Text accessibilityRole="alert" style={styles.error}>{t('fareExpired')}</Text>}
-    {stale && <Text accessibilityRole="alert" style={styles.error}>{t('stale')}</Text>}
+    {stale && <View accessibilityRole="alert" style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,paddingVertical:9,borderRadius:14,backgroundColor:'#FFF4DB',borderWidth:1,borderColor:'#F3C669'}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={[styles.body,{flex:1,fontSize:13,color:'#7C4A03'}]}>{t('stale')}</Text></View>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!planning&&(activeRides.length>1||activeRides.length>0&&maxRides>1)&&<View style={styles.card}>
       <Text style={styles.heading}>{t('activeRides')} · {activeRides.length}</Text>
@@ -378,10 +390,16 @@ function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelec
         cancellationMinor={trip.status==='arrived'?trip.pickupPolicy?.cancel_minor??0:0} disabled={busy || stale} cancel={reason => void action(async () => apply(await request<Trip>('trips/' + trip.id + '/cancel', { reason })))} />}
       {['completed','cancelled'].includes(trip.status) && <Button icon="car" label={t('anotherRide')} onPress={() => { additional.current=false; ride.current = undefined; setLater(false); setTrip(undefined); setQuote(undefined); setAreaId(undefined); setDraft(undefined); }} />}
     </View></> : quote ? <>
-      {!later&&quote.encodedPolyline&&area?.center&&draft?.pins.pickup&&draft.pins.dropoff&&<GoogleMap center={area.center}
-        pickup={draft.pins.pickup} dropoff={draft.pins.dropoff} stops={draft.stops} route={decodeRoute(quote.encodedPolyline)} categoryCode={quote.categoryCode} fitRoute height={225}/>}
-      <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28}]}>
+      {!later&&quote.encodedPolyline&&area?.center&&draft?.pins.pickup&&draft.pins.dropoff&&<View style={{borderRadius:20,overflow:'hidden'}}><GoogleMap center={area.center}
+        pickup={draft.pins.pickup} dropoff={draft.pins.dropoff} stops={draft.stops} route={decodeRoute(quote.encodedPolyline)} categoryCode={quote.categoryCode} fitRoute height={240}/></View>}
+      <View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:!later&&quote.encodedPolyline?-20:0}]}>
+      <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
       <RouteSummary pickup={quote.pickup} dropoff={quote.dropoff}/>
+      {!later&&(quote.meters!=null||quote.durationSeconds!=null)&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+        {quote.meters!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{(quote.meters/1000).toFixed(1)} km {quote.distanceSource==='road'?'road':'est.'}</Text></View>}
+        {quote.durationSeconds!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>~{Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text></View>}
+        <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12}]}>{t('cash')}</Text></View>
+      </View>}
       {!later&&vehiclePicker}
       {!later&&<Text style={styles.muted}>{t('cashAtDropoff')}</Text>}
       {!later&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
@@ -457,7 +475,8 @@ function Rider({selection,onSelectionHandled}:{selection?:PlaceSelection;onSelec
 
 function LocalRiderShell(){
   const [selection,setSelection]=useState<PlaceSelection>();
-  return <Shell role="rider" onChoosePlace={value=>{setSelection(value);return true;}}><Rider selection={selection} onSelectionHandled={()=>setSelection(undefined)}/></Shell>;
+  const [rebook,setRebook]=useState<RebookDraft>();
+  return <Shell role="rider" onChoosePlace={value=>{setSelection(value);return true;}} onRebook={draft=>{setRebook(draft);return true;}}><Rider selection={selection} onSelectionHandled={()=>setSelection(undefined)} rebook={rebook} onRebookHandled={()=>setRebook(undefined)}/></Shell>;
 }
 
 export default function App() {
