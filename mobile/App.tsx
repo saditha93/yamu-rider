@@ -501,8 +501,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
               {bookingPanel==='payment'?<>
                 {([
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true},
-                  {id:'card',title:'PayPal / Card',subtitle:paymentCfg.cardEnabled?'Visa · Mastercard · PayPal Checkout (USD)':'Visa · Mastercard · Configuring keys',icon:'wallet',enabled:paymentCfg.cardEnabled},
-                  {id:'lankaqr',title:'LankaQR',subtitle:'Scan & pay via Sri Lankan banks · Coming soon',icon:'receipt',enabled:false},
+                  {id:'card',title:'PayPal / Card',subtitle:'Visa · Mastercard · PayPal Checkout',icon:'wallet',enabled:true},
                   {id:'wallet',title:'Yamu Wallet',subtitle:walletBalanceMinor>=(quote?.fareMinor??0)&&walletBalanceMinor>0?`Balance ${fare(walletBalanceMinor)} · Instant pay`:`Balance ${fare(walletBalanceMinor)} · Need ${fare(quote?.fareMinor??0)}`,icon:'wallet',enabled:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0)},
                 ] as const).map(method=>{
                   const selected=paymentMethod===method.id;
