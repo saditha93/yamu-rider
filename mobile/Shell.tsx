@@ -52,13 +52,13 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
   const {t,language,select}=useLanguage();
   const [languageBusy,setLanguageBusy]=useState(false);
   const [languageError,setLanguageError]=useState(false);
-  const languagePicker=<View style={styles.card}>
-    <Text style={styles.heading}>{t('language')}</Text>
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(languages) as (keyof typeof languages)[]).map(code=>
+  const languagePicker=<View style={{backgroundColor:palette['bg-surface'],borderRadius:18,padding:12,borderWidth:1,borderColor:palette.border,gap:8,width:'100%',maxWidth:440,alignSelf:'center'}}>
+    <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',textTransform:'uppercase',letterSpacing:0.6}]}>{t('language')}</Text>
+    <View style={{flexDirection:'row',gap:6}}>{(Object.keys(languages) as (keyof typeof languages)[]).map(code=>
       <Pressable key={code} accessibilityRole="radio" accessibilityState={{checked:language===code,disabled:languageBusy}}
         disabled={languageBusy} onPress={async()=>{setLanguageBusy(true);setLanguageError(false);try{await select(code);}catch{setLanguageError(true);}finally{setLanguageBusy(false);}}}
-        style={{padding:12,borderRadius:10,backgroundColor:language===code?'#FFE3A4':'white'}}>
-        <Text style={styles.body}>{languages[code]}</Text>
+        style={({pressed})=>({flex:1,minHeight:42,alignItems:'center',justifyContent:'center',paddingHorizontal:8,paddingVertical:9,borderRadius:12,borderWidth:1.5,borderColor:language===code?palette['brand-accent']:palette.border,backgroundColor:language===code?palette['brand-accent-soft']:palette['bg-surface-2'],opacity:pressed?0.75:1})}>
+        <Text numberOfLines={1} style={[styles.body,{fontSize:13,fontFamily:language===code?'PlusJakartaSans_700Bold':'PlusJakartaSans_500Medium',color:language===code?palette['brand-primary']:palette.ink}]}>{languages[code]}</Text>
       </Pressable>)}</View>
     {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
   </View>;
@@ -118,13 +118,19 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
     <Contours/><StatusBar barStyle="light-content" backgroundColor={colors.teal}/>{access==='login'&&auth
       ? <View style={styles.authHeader}>
           <HeritageBackdrop/>
-          <View style={styles.authHeaderRow}>
+          <View style={[styles.authHeaderRow,{gap:10}]}>
+            <View style={[styles.authBrand,{flex:1,minWidth:0}]}>
+              <BrandEmblem size={30}/>
+              <View style={{flexShrink:1}}>
+                <Text numberOfLines={1} style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text>
+                <Text numberOfLines={1} style={{fontSize:11,color:'rgba(255,255,255,0.78)',fontFamily:'PlusJakartaSans_500Medium'}}>{role==='driver'?'Drive & earn across Sri Lanka':'Your Sri Lanka ride companion'}</Text>
+              </View>
+            </View>
             <Pressable accessibilityRole="button" accessibilityLabel={t(tourStep===undefined?'howItWorks':'signIn')}
               onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={[styles.authTour,tourStep!==undefined&&{minWidth:44,justifyContent:'center'}]}>
-              <Icon name={tourStep===undefined?'route':'x'} size={tourStep===undefined?16:22} color="white"/>
-              {tourStep===undefined&&<Text style={styles.authTourText}>{t('howItWorks')}</Text>}
+              <Icon name={tourStep===undefined?'route':'x'} size={tourStep===undefined?15:20} color="white"/>
+              {tourStep===undefined&&<Text numberOfLines={1} style={styles.authTourText}>{t('howItWorks')}</Text>}
             </Pressable>
-            <View style={styles.authBrand}><BrandEmblem size={26}/><Text style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text></View>
           </View>
           {tourStep===undefined&&<View style={[styles.authSegment,{flexDirection:'row',flexWrap:'wrap',gap:4}]} accessibilityRole="tablist">
             {(['code','register'] as const).map(mode=>{
@@ -191,7 +197,7 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
           <Button icon="shield" disabled={busy} label={t(busy?'signingIn':'continue')} onPress={()=>void signInWithPasskey()}/>
         </View></Reveal>
         {languagePicker}
-      </> : authMode==='code'||authMode==='register' ? <><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} recover={authMode==='code'} verify={authMode==='register'?verifyEmailRegistration:verifyRecovery} emailRegistration={authMode==='register'} onUsePassword={authMode==='code'?()=>{setAuthMode('email');setPassword('');setShowPassword(false);}:undefined} onUsePasskey={authMode==='code'&&supportsPasskeys()?()=>setAuthMode('passkey'):undefined} onSwitchToRegister={authMode==='code'?()=>setAuthMode('register'):undefined}/>{languagePicker}</> : <>
+      </> : authMode==='code'||authMode==='register' ? <View style={{width:'100%',maxWidth:440,alignSelf:'center',gap:12}}><PhoneAccess key={authMode} register={authMode==='register'} error={error} busy={busy} recover={authMode==='code'} verify={authMode==='register'?verifyEmailRegistration:verifyRecovery} emailRegistration={authMode==='register'} onUsePassword={authMode==='code'?()=>{setAuthMode('email');setPassword('');setShowPassword(false);}:undefined} onUsePasskey={authMode==='code'&&supportsPasskeys()?()=>setAuthMode('passkey'):undefined} onSwitchToRegister={authMode==='code'?()=>setAuthMode('register'):undefined}/>{languagePicker}</View> : <View style={{width:'100%',maxWidth:440,alignSelf:'center',gap:12}}>
         <Reveal duration={230}><View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{t('signIn')}</Text>
           <Text style={styles.body}>{t('email')}</Text>
@@ -218,7 +224,7 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
           {supportsPasskeys()&&<Button secondary icon="shield" disabled={busy} label={t('usePasskey')} onPress={()=>setAuthMode('passkey')}/>}
         </View></Reveal>
         {languagePicker}
-      </>}
+      </View>}
     </ScrollView>
     {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopWidth:1,borderColor:palette.border}}>
       <View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:6}}>

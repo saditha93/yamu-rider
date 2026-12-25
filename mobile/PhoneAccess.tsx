@@ -164,13 +164,16 @@ export function PhoneAccess({
       </>}
       <Button icon="message" label={seconds?`${t('phoneSend')} (${seconds}s)`:t('phoneSend')} disabled={disabled||seconds>0||!valid} onPress={()=>void send()}/>
       {sendErrorKey==='emailAccountNotFound'&&onSwitchToRegister&&<Button secondary label={t('completeRegistration')} disabled={disabled} onPress={onSwitchToRegister}/>}
-      {recover&&onUsePassword&&<Pressable accessibilityRole="button" disabled={disabled} onPress={onUsePassword} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}>
-        <Text style={styles.authLink}>{t('usePasswordInstead')}</Text>
-      </Pressable>}
+      {recover&&(onUsePassword||onUsePasskey)&&<View style={{flexDirection:'row',alignItems:'center',gap:10,marginVertical:2}}>
+        <View style={{flex:1,height:1,backgroundColor:palette.border}}/>
+        <Text style={[styles.muted,{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',textTransform:'uppercase',letterSpacing:0.8}]}>or</Text>
+        <View style={{flex:1,height:1,backgroundColor:palette.border}}/>
+      </View>}
+      {recover&&onUsePassword&&<Button secondary icon="lock" disabled={disabled} label={t('usePasswordInstead')} onPress={onUsePassword}/>}
       {recover&&onUsePasskey&&<Button secondary icon="shield" disabled={disabled} label={t('usePasskey')} onPress={onUsePasskey}/>}
     </>}
-    {changeError&&<Text style={styles.error} accessibilityRole="alert">{t('phoneCodeError')}</Text>}
-    {sendErrorKey&&<Text style={styles.error} accessibilityRole="alert">{t(sendErrorKey)}</Text>}
-    {!!error&&<Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+    {(changeError||sendErrorKey||!!error)&&<View style={{paddingHorizontal:12,paddingVertical:10,borderRadius:12,backgroundColor:'#FEF2F2',borderWidth:1,borderColor:'#FECACA'}}>
+      <Text style={[styles.error,{fontSize:13}]} accessibilityRole="alert">{changeError?t('phoneCodeError'):sendErrorKey?t(sendErrorKey):error}</Text>
+    </View>}
   </View></Reveal>;
 }
