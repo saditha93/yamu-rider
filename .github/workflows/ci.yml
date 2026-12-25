@@ -1,0 +1,28 @@
+name: Yamu Rider Mobile CI
+
+on:
+  push:
+    branches: [staging, main]
+  pull_request:
+    branches: [staging, main]
+
+jobs:
+  typecheck-and-unit:
+    name: TypeScript & Session Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+      - name: TypeScript check
+        working-directory: mobile
+        run: npx tsc --noEmit
+      - name: Session recovery unit tests
+        working-directory: mobile
+        run: node --test session.test.mjs

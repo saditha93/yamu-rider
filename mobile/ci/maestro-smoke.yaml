@@ -1,0 +1,17 @@
+appId: taxi.yamu.rider.staging
+---
+# Yamu Rider Staging E2E Smoke Flow (Maestro)
+- launchApp:
+    clearState: true
+- assertVisible: "Yamu"
+- assertVisible: "Sign in"
+- assertVisible: "Create account"
+- tapOn: "Create account"
+- assertVisible: "Send verification code"
+- tapOn: "Sign in"
+- assertVisible: "Send code"
+- scrollUntilVisible:
+    element: "English"
+    direction: DOWN
+- assertVisible: "සිංහල"
+- assertVisible: "தமிழ்"
