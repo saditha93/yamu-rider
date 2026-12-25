@@ -7,7 +7,7 @@ import type { Point } from './PinMap';
 import {Referrals} from './Referrals';
 import {languages,useLanguage,type Message} from './Language';
 import {HistoryList} from './History';
-import {BrandEmblem,Contours,Icon,HeritageBackdrop,HeritageHero,OnboardingArt,Reveal,type IconName} from './Design';
+import {BrandEmblem,Contours,Icon,HeritageBackdrop,HeritageHero,OnboardingArt,Reveal,YamuLoader,type IconName} from './Design';
 import { RideAlerts } from './RideAlerts';
 import { useSession } from './useSession';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -34,7 +34,7 @@ function PlacesTab({choose}:{choose:(selection:PlaceSelection)=>void}){
     return()=>ctrl.abort();
   },[]);
   if(failed)return <Text role="alert" style={styles.error}>{t('stale')}</Text>;
-  if(!areas)return <Text accessibilityLiveRegion="polite" style={styles.muted}>{t('saved')}</Text>;
+  if(!areas)return <YamuLoader compact label={t('saved')}/>;
   return <>{areas.map(area=><View style={styles.card} key={area.id}>
     {areas.length>1&&<Text style={styles.heading}>{area.pickup}</Text>}
     <Places routeId={area.id} disabled={false} standalone choose={(point,key,label)=>choose({routeId:area.id,point,key,label})}/>
@@ -138,7 +138,7 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
       : <View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>}
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
-        <Text accessibilityLiveRegion="polite" style={styles.body}>{access === 'checking' ? 'Checking your session…' : 'Signing out…'}</Text>
+        <YamuLoader label={access === 'checking' ? 'Checking your session…' : 'Signing out…'}/>
       : access === 'login' && tourStep!==undefined ? <>
         <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(role==='rider'?'riderWelcome':'driverWelcome')} ><OnboardingArt step={tourStep}/><View style={{flexDirection:'row',justifyContent:'center',gap:7}}>
           {tour.map(({title},index)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={t(title)} accessibilityState={{selected:index===tourStep}} onPress={()=>setTourStep(index)} hitSlop={10} style={{width:index===tourStep?26:8,height:8,borderRadius:99,backgroundColor:index===tourStep?colors.amber:'rgba(255,255,255,0.32)'}}/>)}

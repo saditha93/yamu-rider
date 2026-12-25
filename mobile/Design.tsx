@@ -202,3 +202,46 @@ export function MapLoading(){
     </View>
   </View>;
 }
+
+export function YamuLoader({label='Loading…',compact=false}:{label?:string;compact?:boolean}){
+  const motion=useMotion();
+  const spin=useRef(new Animated.Value(0)).current;
+  const pulse=useRef(new Animated.Value(0)).current;
+  const dot0=useRef(new Animated.Value(0)).current;
+  const dot1=useRef(new Animated.Value(0)).current;
+  const dot2=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    if(!motion){spin.setValue(0);pulse.setValue(0);dot0.setValue(0);dot1.setValue(0);dot2.setValue(0);return;}
+    const r=Animated.loop(Animated.timing(spin,{toValue:1,duration:1100,easing:Easing.linear,useNativeDriver:true,isInteraction:false}));
+    const p=Animated.loop(Animated.sequence([
+      Animated.timing(pulse,{toValue:1,duration:1200,easing:Easing.out(Easing.ease),useNativeDriver:true,isInteraction:false}),
+      Animated.timing(pulse,{toValue:0,duration:100,useNativeDriver:true,isInteraction:false}),
+    ]));
+    const bounce=(v:Animated.Value,delay:number)=>Animated.loop(Animated.sequence([
+      Animated.delay(delay),
+      Animated.timing(v,{toValue:1,duration:320,easing:Easing.out(Easing.ease),useNativeDriver:true,isInteraction:false}),
+      Animated.timing(v,{toValue:0,duration:320,easing:Easing.in(Easing.ease),useNativeDriver:true,isInteraction:false}),
+      Animated.delay(480-delay),
+    ]));
+    const b0=bounce(dot0,0),b1=bounce(dot1,160),b2=bounce(dot2,320);
+    r.start();p.start();b0.start();b1.start();b2.start();
+    return()=>{r.stop();p.stop();b0.stop();b1.stop();b2.stop();};
+  },[motion,spin,pulse,dot0,dot1,dot2]);
+  const ringSize=compact?64:84;
+  return <View accessibilityLiveRegion="polite" accessibilityRole="progressbar" style={{flex:1,minHeight:compact?180:400,alignItems:'center',justifyContent:'center',padding:24,gap:16}}>
+    <View style={{width:ringSize,height:ringSize,alignItems:'center',justifyContent:'center'}}>
+      <Animated.View pointerEvents="none" style={{position:'absolute',width:ringSize,height:ringSize,borderRadius:ringSize/2,borderWidth:2,borderColor:palette['brand-accent'],
+        opacity:pulse.interpolate({inputRange:[0,1],outputRange:[0.55,0]}),
+        transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[0.92,1.32]})}]}}/>
+      <Animated.View pointerEvents="none" style={{position:'absolute',width:ringSize,height:ringSize,borderRadius:ringSize/2,borderWidth:3.5,borderColor:palette['bg-surface-3'],borderTopColor:palette['brand-primary'],borderRightColor:palette['brand-accent'],
+        transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}/>
+      <BrandEmblem size={compact?38:48}/>
+    </View>
+    <Text style={{fontSize:compact?14:16,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary'],textAlign:'center'}}>{label}</Text>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}} accessible={false}>
+      {[dot0,dot1,dot2].map((d,i)=><Animated.View key={i} style={{width:7,height:7,borderRadius:4,backgroundColor:i===1?palette['brand-accent']:palette['brand-primary'],
+        opacity:d.interpolate({inputRange:[0,1],outputRange:[0.35,1]}),
+        transform:[{translateY:d.interpolate({inputRange:[0,1],outputRange:[0,-5]})}]}}/>)}
+    </View>
+  </View>;
+}
