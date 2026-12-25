@@ -12,7 +12,6 @@ export async function setupRiderAlertChannel() {
   await N.setNotificationChannelAsync('rides', {
     name: 'Ride alerts',
     importance: N.AndroidImportance.MAX,
-    sound: 'default',
     enableVibrate: true,
     vibrationPattern: [0, 250, 150, 250],
     enableLights: true,
@@ -26,7 +25,7 @@ export function alertRiderUpdate(title: string, body: string) {
     content: {
       title,
       body,
-      sound: 'default',
+      sound: true,
       priority: N.AndroidNotificationPriority.MAX,
       ...(Platform.OS === 'android' ? { channelId: 'rides' } : {}),
     },
