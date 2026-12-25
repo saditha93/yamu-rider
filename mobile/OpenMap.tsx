@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { LatLng } from 'react-native-maps';
 import leaflet from './leaflet.generated.json';
@@ -123,9 +123,6 @@ window.__yamuUpdate = function(state) {
           } catch {}
         }}
       />
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: 28, right: 10, backgroundColor: 'rgba(15,61,62,0.88)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
-        <Text style={{ color: 'white', fontSize: 10, fontFamily: 'PlusJakartaSans_700Bold' }}>OpenMap · OSM</Text>
-      </View>
     </View>
   );
 }
