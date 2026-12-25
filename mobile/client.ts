@@ -85,7 +85,7 @@ export type Trip = {
   searchUntil?: string; serverTime?: string; cancellationReason?: string;
   pickupIdentity?: { name: string; plate: string; colour: string; vehicle: string };
   driverLocation?: { latitude: number; longitude: number; capturedAt: string };
-  id: string; pickup: string; dropoff: string; fareMinor: number; tipMinor?: number; paymentMethod?: 'cash' | 'lankaqr' | 'card' | 'wallet'; version: number; pickupPin?: string; cashRecordedAt: string | null;
+  id: string; pickup: string; dropoff: string; fareMinor: number; tipMinor?: number; paymentMethod?: 'cash' | 'lankaqr' | 'card' | 'wallet'; paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded'; version: number; pickupPin?: string; cashRecordedAt: string | null;
   status: 'requested' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled';
 };
 
