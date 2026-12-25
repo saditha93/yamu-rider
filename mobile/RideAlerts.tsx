@@ -1,12 +1,39 @@
 import {useLanguage} from './Language';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, Text } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Text, Vibration } from 'react-native';
 import * as N from 'expo-notifications';
 import * as Store from 'expo-secure-store';
 import { auth, request } from './client';
 
 const configured = Platform.OS==='android' && process.env.EXPO_PUBLIC_ANDROID_PUSH==='1';
 const key='yamu.push.v1';
+export async function setupRiderAlertChannel() {
+  if (Platform.OS !== 'android') return;
+  await N.setNotificationChannelAsync('rides', {
+    name: 'Ride alerts',
+    importance: N.AndroidImportance.MAX,
+    sound: 'default',
+    enableVibrate: true,
+    vibrationPattern: [0, 250, 150, 250],
+    enableLights: true,
+    lightColor: '#E8A838',
+    lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
+  }).catch(() => {});
+}
+export function alertRiderUpdate(title: string, body: string) {
+  try { Vibration.vibrate([0, 220, 120, 220]); } catch { /* ignore */ }
+  void N.scheduleNotificationAsync({
+    content: {
+      title,
+      body,
+      sound: 'default',
+      priority: N.AndroidNotificationPriority.MAX,
+      ...(Platform.OS === 'android' ? { channelId: 'rides' } : {}),
+    },
+    trigger: null,
+  }).catch(() => {});
+}
+N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 type Binding={account:string;token:string};
 async function binding():Promise<Binding|undefined> {
   const value=await Store.getItemAsync(key);
@@ -56,7 +83,7 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
         }
         if (!optIn && old?.account!==id) return;
         if (rotated && old?.token===rotated) return;
-        await N.setNotificationChannelAsync('rides',{name:t('alerts'),importance:N.AndroidImportance.HIGH,sound:'default'});
+        await setupRiderAlertChannel();
         const permission=await (optIn ? N.requestPermissionsAsync() : N.getPermissionsAsync());
         if (!permission.granted) {
           if (old) await request('push/remove',{token:old.token});

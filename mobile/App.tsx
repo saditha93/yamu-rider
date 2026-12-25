@@ -20,6 +20,7 @@ import { Animated,Easing,useWindowDimensions,AppState, BackHandler, KeyboardAvoi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
+import {alertRiderUpdate,setupRiderAlertChannel} from './RideAlerts';
 import {Button,CashReceipt,notifySync,styles,useForegroundRefresh} from './Ui';
 
 type Route = Area & { dropoff: string };
@@ -229,11 +230,24 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => { void setupRiderAlertChannel().catch(() => {}); }, []);
+
   function apply(value: Trip) {
     if (ride.current?.id === value.id && ride.current.version > value.version) return;
+    const prevStatus = ride.current?.id === value.id ? ride.current.status : undefined;
     ride.current = value;
     setTrip(value);
     setActiveRides(items=>[...items.filter(item=>item.id!==value.id),...(!['completed','cancelled'].includes(value.status)?[value]:[])]);
+    if (prevStatus && prevStatus !== value.status) {
+      if (value.status === 'assigned') {
+        const who = value.pickupIdentity ? `${value.pickupIdentity.name} (${value.pickupIdentity.plate})` : 'Your driver';
+        alertRiderUpdate('Driver accepted your ride', `${who} is on the way.`);
+      } else if (value.status === 'arrived') {
+        alertRiderUpdate('Driver has arrived', 'Meet your driver at the pickup point with your 4-digit PIN.');
+      } else if (value.status === 'completed') {
+        alertRiderUpdate('Ride completed', `Total fare ${fare(value.fareMinor)}. Thank you for riding with Yamu.`);
+      }
+    }
   }
 
   const refresh = useCallback(async (signal: AbortSignal) => {
