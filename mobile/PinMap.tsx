@@ -43,6 +43,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   const [searching,setSearching]=useState(false);
   const [searchError,setSearchError]=useState('');
   const [focus,setFocus]=useState<Point>();
+  const [nearby,setNearby]=useState<{drivers:(Point & {categoryCode:string;etaMinutes:number})[];nearestEtaMinutes:number|null}>({drivers:[],nearestEtaMinutes:null});
   const [names,setNames]=useState<Record<string,string|null>>({});
   const [lookingUp,setLookingUp]=useState<string[]>([]);
   const [addressLimited,setAddressLimited]=useState(false);
@@ -86,6 +87,15 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     }).catch(()=>{});
     return()=>{mounted.current=false;ctrl.abort();};
   },[area.id]);
+  const probePoint=pins.pickup??area.center;
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    const load=()=>request<{drivers:(Point & {categoryCode:string;etaMinutes:number})[];nearestEtaMinutes:number|null}>(`drivers/nearby?lat=${probePoint.latitude}&lng=${probePoint.longitude}`,undefined,ctrl.signal)
+      .then(res=>{if(!ctrl.signal.aborted)setNearby(res);}).catch(()=>{});
+    void load();
+    const timer=setInterval(()=>void load(),20000);
+    return()=>{ctrl.abort();clearInterval(timer);};
+  },[probePoint.latitude,probePoint.longitude]);
   const namingSignature=JSON.stringify([...(pins.pickup&&isGeneric(labels.pickupLabel)?[pins.pickup]:[]),
     ...(pins.dropoff&&isGeneric(labels.dropoffLabel)?[pins.dropoff]:[]),...stops]);
   useEffect(()=>{
@@ -184,7 +194,13 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     <View style={{display:editing?'none':'flex',gap:8}}>
       {googleMapsEnabled
         ? <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
-          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
+          <GoogleMap center={area.center} pickup={pins.pickup} dropoff={pins.dropoff} stops={stops} route={roadPath} nearbyDrivers={nearby.drivers} categoryCode={selectedCategory} focus={focus} height={mapHeight} choose={chooseMap}/>
+          {nearby.drivers.length>0&&!addingStop&&!routeLoading&&<View pointerEvents="none" style={{position:'absolute',bottom:28,left:12}}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(15,61,62,0.92)',paddingHorizontal:12,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'rgba(232,168,56,0.6)'}}>
+              <View style={{width:7,height:7,borderRadius:4,backgroundColor:'#10B981'}}/>
+              <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>{nearby.drivers.length} nearby · ~{nearby.nearestEtaMinutes??3} min pickup</Text>
+            </View>
+          </View>}
           <View pointerEvents="box-none" style={{position:'absolute',top:10,left:10,right:10,flexDirection:'row',alignItems:'center',gap:7}}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
               {categories.map(category=><Pressable key={category.code} accessibilityRole="button" accessibilityState={{selected:selectedCategory===category.code}}

@@ -68,8 +68,9 @@ function mapCategory(code?:string):keyof typeof vehicleSprites {
 }
 
 export const googleMapsEnabled = Platform.OS === 'android' && process.env.EXPO_PUBLIC_GOOGLE_MAPS === '1';
-export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,searching=false,stops=[],route,choose,follow=false,focus,height=275,fitRoute=false}: {
+export function GoogleMap({center,pickup,dropoff,driver,nearbyDrivers=[],categoryCode,heading,searching=false,stops=[],route,choose,follow=false,focus,height=275,fitRoute=false}: {
   stops?:LatLng[]; route?:LatLng[]; center:LatLng; pickup?:LatLng; dropoff?:LatLng; driver?:LatLng;
+  nearbyDrivers?:(LatLng & {categoryCode?:string})[];
   categoryCode?:string; heading?:number; searching?:boolean;
   choose?:(point:LatLng)=>void; follow?:boolean; focus?:LatLng; height?:number; fitRoute?:boolean;
 }) {
@@ -139,6 +140,9 @@ export function GoogleMap({center,pickup,dropoff,driver,categoryCode,heading,sea
       {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={palette['map-pin-pickup']}/>}
       {stops.map((stop,index)=><Marker key={index} coordinate={stop} title={'Stop '+(index+1)} pinColor={palette['map-pin-stop']}/>)}
       {dropoff && <Marker coordinate={dropoff} title="Drop-off" pinColor={palette['map-pin-dropoff']}/>}
+      {!driver && nearbyDrivers.map((d, idx) => <Marker key={`nb-${idx}-${d.latitude}-${d.longitude}`} coordinate={{latitude:d.latitude,longitude:d.longitude}} anchor={{x:.5,y:.5}} flat tracksViewChanges={false} zIndex={2}>
+        <SvgXml xml={vehicleSprites[mapCategory(d.categoryCode)]} width={34} height={26} accessible={false}/>
+      </Marker>)}
       {driver && <Marker key={category} coordinate={driver} title="Driver" anchor={{x:.5,y:.5}}
         flat rotation={heading==null?0:heading-90} tracksViewChanges={false} zIndex={4}>
         <SvgXml xml={vehicleSprites[category]} width={48} height={36} accessible={false}/>
