@@ -16,7 +16,7 @@ import { Rating } from './History';
 import {GoogleMap,googleMapsEnabled,decodeRoute} from './GoogleMap';
 import { PinMap, type Area, type RideDraft } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
-import { Animated,Easing,useWindowDimensions,AppState, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Animated,Easing,Image,useWindowDimensions,AppState, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
@@ -67,6 +67,14 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
   const {t}=useLanguage();
   const identity = trip.pickupIdentity;
   const [confirmed, setConfirmed] = useState(false);
+  const [photos, setPhotos] = useState<{ profilePhoto: string | null; vehiclePhoto: string | null }>({ profilePhoto: null, vehiclePhoto: null });
+  useEffect(() => {
+    const ctrl = new AbortController();
+    request<{ profilePhoto: string | null; vehiclePhoto: string | null }>(`trips/${trip.id}/driver-photos`, undefined, ctrl.signal)
+      .then(res => { if (!ctrl.signal.aborted && res) setPhotos(res); })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [trip.id]);
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') setConfirmed(false);
@@ -74,15 +82,18 @@ function PickupCheck({ trip, stale }: { trip: Trip; stale: boolean }) {
     return () => listener.remove();
   }, []);
   if (!identity) return <Text style={styles.error}>Vehicle details unavailable. Wait for confirmation before boarding.</Text>;
-  return <View style={{ backgroundColor: '#edf4ef', borderRadius: 16, padding: 15, gap: 9 }}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:11}}>
-      <View style={{width:48,height:48,borderRadius:24,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}><Text style={[styles.heading,{color:'white'}]}>{identity.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</Text></View>
-      <View style={{flex:1,gap:4}}>
+  return <View style={{ backgroundColor: '#edf4ef', borderRadius: 16, padding: 15, gap: 10 }}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+      {photos.profilePhoto
+        ? <Image source={{uri:'data:image/jpeg;base64,'+photos.profilePhoto}} style={{width:54,height:54,borderRadius:27,borderWidth:2,borderColor:palette['brand-accent']}} accessibilityLabel="Driver portrait"/>
+        : <View style={{width:54,height:54,borderRadius:27,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}><Text style={[styles.heading,{color:'white'}]}>{identity.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</Text></View>}
+      <View style={{flex:1,gap:3}}>
         <Text style={styles.heading}>{identity.name}</Text>
         <Text style={styles.muted}>{identity.colour} {identity.vehicle}</Text>
         <Text accessibilityLabel={'Registration plate '+identity.plate.split('').join(' ')} style={{fontFamily:'JetBrainsMono_700Bold',fontSize:19,color:palette['brand-primary']}}>{identity.plate}</Text>
       </View>
     </View>
+    {photos.vehiclePhoto&&<Image source={{uri:'data:image/jpeg;base64,'+photos.vehiclePhoto}} style={{width:'100%',height:150,borderRadius:14,backgroundColor:palette['bg-surface-3']}} resizeMode="cover" accessibilityLabel="Assigned vehicle photo"/>}
     {trip.status !== 'in_progress' && <>
       <Text style={styles.muted}>{trip.guestName ? 'Ask your passenger to check the vehicle and plate before boarding. If they differ, keep the PIN private and cancel the ride.' : 'Check the vehicle and plate before boarding. If they differ, keep your PIN private and cancel the ride.'}</Text>
       {trip.status === 'arrived' && !!trip.pickupPin && !stale && (confirmed
