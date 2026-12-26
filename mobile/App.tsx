@@ -230,9 +230,12 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [later,setLater] = useState(false);
   const [bookingPanel,setBookingPanel]=useState<'fare'|'options'|'payment'>();
   const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
-  const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,provider:'paypal',lkrPerUsd:300});
+  const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,lankaQrEnabled:false,provider:'paypal',lkrPerUsd:300});
   const [walletBalanceMinor,setWalletBalanceMinor]=useState(0);
   const [savedCards,setSavedCards]=useState<SavedCard[]>([]);
+  const [lankaQr,setLankaQr]=useState<{tripId:string;reference:string;amountMinor:number;qrImageBase64:string}>();
+  const [inRidePayModal,setInRidePayModal]=useState(false);
+  useEffect(()=>{if(paymentMethod==='card'&&savedCards.length===0)setPaymentMethod('cash');},[savedCards.length,paymentMethod]);
   const [announcementBanner,setAnnouncementBanner]=useState('');
   const [items,setItems] = useState<Reservation[]>([]);
   const revision = useRef(0);
@@ -291,9 +294,16 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
       setActiveRides(active.trips??(active.trip?[active.trip]:[]));
       setMaxRides(active.maxRides??1);
       if (observed) {
-        const [available,vehicleCategories]=await Promise.all([request<Route[]>('routes',undefined,signal),request<Category[]>('categories',undefined,signal)]);
+        const [available,vehicleCategories,paymentConfig,cardsData]=await Promise.all([
+          request<Route[]>('routes',undefined,signal),
+          request<Category[]>('categories',undefined,signal),
+          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
+          request<SavedCard[]>('cards',undefined,signal).catch(()=>null),
+        ]);
         if(signal.aborted||pending.current||ride.current!==observed)return;
         setRoutes(available);setCategories(vehicleCategories);
+        if(paymentConfig)setPaymentCfg(paymentConfig);
+        if(cardsData)setSavedCards(cardsData);
         if (!['completed', 'cancelled'].includes(observed.status)) {
           const latest = await request<Trip>('trips/' + observed.id, undefined, signal);
           if (!signal.aborted && ride.current === observed && !pending.current) apply(latest);
@@ -304,7 +314,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
-          request<{cardEnabled:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
+          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
           request<{balanceMinor:number}>('wallet',undefined,signal).catch(()=>null),
           request<{announcementBanner?:string}>('config/public',undefined,signal).catch(()=>null),
           request<SavedCard[]>('cards',undefined,signal).catch(()=>null),
@@ -453,6 +463,24 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           await Linking.openURL(session.checkoutUrl);
         })}/>}
       </View>}
+      {trip.paymentMethod==='lankaqr'&&trip.status!=='cancelled'&&<View style={{padding:13,borderRadius:15,backgroundColor:trip.paymentStatus==='paid'?'#E4F3EB':palette['bg-surface-2'],borderWidth:1,borderColor:trip.paymentStatus==='paid'?'#6EE7B7':palette.border,gap:8}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>LankaQR Payment</Text>
+          <View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:trip.paymentStatus==='paid'?'#D1FAE5':palette['brand-accent-soft']}}>
+            <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:trip.paymentStatus==='paid'?'#047857':'#92400E'}}>{trip.paymentStatus==='paid'?'Paid':'Scan to pay'}</Text>
+          </View>
+        </View>
+        {trip.paymentStatus!=='paid'&&<>
+          {lankaQr?.tripId===trip.id ? <View style={{alignItems:'center',gap:6,paddingVertical:6}}>
+            <Image source={{uri:'data:image/png;base64,'+lankaQr.qrImageBase64}} style={{width:210,height:210,borderRadius:12,backgroundColor:'white'}} resizeMode="contain"/>
+            <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{fare(lankaQr.amountMinor)}</Text>
+            <Text style={[styles.muted,{fontSize:11}]}>Scan with any Sri Lankan bank app · Ref {lankaQr.reference}</Text>
+          </View> : <Button icon="qr" label={`Show LankaQR · ${fare(trip.fareMinor+(trip.tipMinor??0))}`} disabled={busy||stale} onPress={()=>void action(async()=>{
+            const qr=await request<{reference:string;amountMinor:number;qrImageBase64:string}>('payments/trips/'+trip.id+'/lankaqr',{});
+            setLankaQr({tripId:trip.id,reference:qr.reference,amountMinor:qr.amountMinor,qrImageBase64:qr.qrImageBase64});
+          })}/>}
+        </>}
+      </View>}
       {trip.paymentMethod==='wallet'&&trip.status!=='cancelled'&&<View style={{padding:13,borderRadius:15,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#6EE7B7',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
         <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Yamu Wallet</Text>
         <View style={{paddingHorizontal:9,paddingVertical:3,borderRadius:99,backgroundColor:'#D1FAE5'}}>
@@ -460,7 +488,73 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         </View>
       </View>}
       {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
-        <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text>}
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
+          <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card':trip.paymentMethod==='lankaqr'?'LankaQR':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text>
+          {['requested','assigned','arrived','in_progress'].includes(trip.status)&&trip.paymentStatus!=='paid'&&trip.paymentMethod!=='wallet'&&<Pressable accessibilityRole="button" disabled={busy||stale} onPress={()=>setInRidePayModal(true)}
+            style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed||busy?0.7:1})}>
+            <Icon name="wallet" size={13} color="#047857"/>
+            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>Change payment ▾</Text>
+          </Pressable>}
+        </View>}
+      {inRidePayModal&&['requested','assigned','arrived','in_progress'].includes(trip.status)&&trip.paymentStatus!=='paid'&&<Modal transparent animationType="none" onRequestClose={()=>{if(!busy)setInRidePayModal(false);}}>
+        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
+          <Reveal duration={240}><SafeAreaView edges={['bottom']} accessibilityViewIsModal style={{maxHeight:'92%',backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:16}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+              <Text accessibilityRole="header" style={styles.heading}>Switch payment method</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('closeBookingPanel')} disabled={busy} onPress={()=>setInRidePayModal(false)}
+                style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close"/></Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10,paddingBottom:12}}>
+              {([
+                {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true,badge:'Active'},
+                {id:'card',title:savedCards[0]?`Card · ${savedCards[0].brand} •••• ${savedCards[0].last4}`:'Card',subtitle:savedCards[0]?`Default saved card (${savedCards[0].holderName})`:'Add a Visa or Mastercard below to switch to Card',icon:'wallet',enabled:paymentCfg.cardEnabled&&savedCards.length>0,badge:savedCards.length>0&&paymentCfg.cardEnabled?'Active':!paymentCfg.cardEnabled?'Unavailable':'Add card'},
+                {id:'lankaqr',title:'LankaQR',subtitle:paymentCfg.lankaQrEnabled?'Scan & pay with any Sri Lankan bank app':'Activating once merchant keys are added',icon:'qr',enabled:!!paymentCfg.lankaQrEnabled,badge:paymentCfg.lankaQrEnabled?'Active':'Keys pending'},
+              ] as const).map(method=>{
+                const selected=(trip.paymentMethod??'cash')===method.id;
+                return <Pressable key={method.id} accessibilityRole="button" disabled={!method.enabled||busy}
+                  onPress={()=>void action(async()=>{
+                    const updated=await request<Trip>('trips/'+trip.id+'/payment-method',{paymentMethod:method.id});
+                    if(method.id!=='lankaqr')setLankaQr(undefined);
+                    apply(updated);
+                    setInRidePayModal(false);
+                  })}
+                  style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:16,borderWidth:2,
+                    borderColor:selected?palette['brand-primary']:palette.border,
+                    backgroundColor:selected?'#E4F3EB':method.enabled?palette['bg-surface']:palette['bg-surface-2'],
+                    opacity:method.enabled?1:0.7}}>
+                  <View style={{width:40,height:40,borderRadius:12,backgroundColor:selected?palette['brand-primary']:palette['bg-surface-3'],alignItems:'center',justifyContent:'center'}}>
+                    <Icon name={method.icon as IconName} size={20} color={selected?'white':palette['brand-primary']}/>
+                  </View>
+                  <View style={{flex:1,minWidth:0,gap:2}}>
+                    <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6}}>
+                      <Text style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',flexShrink:1}]}>{method.title}</Text>
+                      <View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:99,backgroundColor:method.enabled?'#D1FAE5':palette['brand-accent-soft']}}>
+                        <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:method.enabled?'#047857':'#92400E'}}>{method.badge}</Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.muted,{fontSize:12}]}>{method.subtitle}</Text>
+                  </View>
+                  {selected&&<Icon name="check" size={20} color={palette['brand-primary']}/>}
+                </Pressable>;
+              })}
+              <View style={{marginTop:4,gap:8}}>
+                <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Saved Cards</Text>
+                <SavedCards cards={savedCards} onChange={setSavedCards} mode="rider" onCardAdded={()=>{
+                  if(paymentCfg.cardEnabled){
+                    void action(async()=>{
+                      const updated=await request<Trip>('trips/'+trip.id+'/payment-method',{paymentMethod:'card'});
+                      setLankaQr(undefined);
+                      apply(updated);
+                      setInRidePayModal(false);
+                    });
+                  }
+                }}/>
+              </View>
+              {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+            </ScrollView>
+          </SafeAreaView></Reveal>
+        </KeyboardAvoidingView>
+      </Modal>}
       {!stale && ['assigned','arrived','in_progress'].includes(trip.status) && (trip.driverLocation
         ? <DriverPosition key={"driver-position:"+trip.id} point={trip.driverLocation} />
         : <Text style={styles.muted}>Driver location unavailable. Trip updates will still appear here.</Text>)}
@@ -480,8 +574,8 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         {quote.meters!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['bg-surface-2']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{(quote.meters/1000).toFixed(1)} km {quote.distanceSource==='road'?'road':'est.'}</Text></View>}
         {quote.durationSeconds!=null&&<View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:palette['brand-accent-soft']}}><Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>~{Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text></View>}
         <Pressable accessibilityRole="button" onPress={()=>setBookingPanel('payment')} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:10,paddingVertical:5,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed?0.75:1})}>
-          <Icon name={paymentMethod==='card'||paymentMethod==='wallet'?'wallet':'cash'} size={14} color="#047857"/>
-          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?(savedCards[0]?`${savedCards[0].brand} ••${savedCards[0].last4}`:'Card'):paymentMethod==='wallet'?'Yamu Wallet':t('cash')} ▾</Text>
+          <Icon name={paymentMethod==='lankaqr'?'qr':paymentMethod==='card'||paymentMethod==='wallet'?'wallet':'cash'} size={14} color="#047857"/>
+          <Text style={[styles.muted,{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}]}>{paymentMethod==='card'?(savedCards[0]?`${savedCards[0].brand} ••${savedCards[0].last4}`:'Card'):paymentMethod==='lankaqr'?'LankaQR':paymentMethod==='wallet'?'Yamu Wallet':t('cash')} ▾</Text>
         </Pressable>
       </View>}
       {!later&&vehiclePicker}
@@ -503,7 +597,8 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
               {bookingPanel==='payment'?<>
                 {([
                   {id:'cash',title:'Cash',subtitle:'Pay driver directly at dropoff',icon:'cash',enabled:true,badge:'Active'},
-                  {id:'card',title:savedCards[0]?`Card · ${savedCards[0].brand} •••• ${savedCards[0].last4}`:'Card',subtitle:savedCards[0]?`Default saved card (${savedCards[0].holderName})`:'Add & save a Visa or Mastercard below to pay by card',icon:'wallet',enabled:savedCards.length>0,badge:savedCards.length>0?'Active':'Add card'},
+                  {id:'card',title:savedCards[0]?`Card · ${savedCards[0].brand} •••• ${savedCards[0].last4}`:'Card',subtitle:savedCards[0]?`Default saved card (${savedCards[0].holderName})`:'Add & save a Visa or Mastercard below to enable Card',icon:'wallet',enabled:paymentCfg.cardEnabled&&savedCards.length>0,badge:savedCards.length>0&&paymentCfg.cardEnabled?'Active':!paymentCfg.cardEnabled?'Unavailable':'Add card'},
+                  {id:'lankaqr',title:'LankaQR',subtitle:paymentCfg.lankaQrEnabled?'Scan & pay with any Sri Lankan bank app':'Activating once merchant keys are added',icon:'qr',enabled:!!paymentCfg.lankaQrEnabled,badge:paymentCfg.lankaQrEnabled?'Active':'Keys pending'},
                   {id:'wallet',title:'Yamu Wallet',subtitle:walletBalanceMinor>=(quote?.fareMinor??0)&&walletBalanceMinor>0?`Balance ${fare(walletBalanceMinor)} · Instant pay`:`Balance ${fare(walletBalanceMinor)} · Need ${fare(quote?.fareMinor??0)}`,icon:'wallet',enabled:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0),badge:walletBalanceMinor>0&&walletBalanceMinor>=(quote?.fareMinor??0)?'Active':'Low balance'},
                 ] as const).map(method=>{
                   const selected=paymentMethod===method.id;
