@@ -67,7 +67,7 @@ jobs:
       - name: Build release AAB
         run: |
           cd android
-          ./gradlew --no-daemon --max-workers=2 :app:bundleRelease
+          ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a :app:bundleRelease
       - name: Sign staging AAB
         env:
           YAMU_STAGING_SIGNING: ${{ secrets.YAMU_STAGING_SIGNING }}
