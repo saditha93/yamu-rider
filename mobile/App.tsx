@@ -129,9 +129,18 @@ function TripMap({trip,stale}:{trip:Trip;stale:boolean}){
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
   const driver=!stale&&now-captured>=-5000&&now-captured<30000?trip.driverLocation:undefined;
-  if(!googleMapsEnabled||!trip.mapDetails?.pickup)return driver?<GoogleMap center={driver} driver={driver} categoryCode={trip.categoryCode} follow/>:null;
-  return <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}
-    stops={trip.mapDetails.stops} route={decodeRoute(trip.mapDetails.encodedPolyline)} driver={driver} categoryCode={trip.categoryCode} searching={trip.status==='requested'&&!stale} height={225} fitRoute/>;
+  if(!trip.mapDetails?.pickup)return driver?<GoogleMap center={driver} driver={driver} categoryCode={trip.categoryCode} follow/>:null;
+  const searching=trip.status==='requested'&&!stale;
+  return <View style={{position:'relative',borderRadius:20,overflow:'hidden'}}>
+    <GoogleMap center={trip.mapDetails.pickup} pickup={trip.mapDetails.pickup} dropoff={trip.mapDetails.dropoff}
+      stops={trip.mapDetails.stops} route={decodeRoute(trip.mapDetails.encodedPolyline)} driver={driver} categoryCode={trip.categoryCode} searching={searching} height={searching?300:235} fitRoute/>
+    {searching&&<View pointerEvents="none" style={{position:'absolute',bottom:14,left:14,right:14,alignItems:'center'}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:99,backgroundColor:'rgba(15,61,62,0.94)',borderWidth:1.5,borderColor:palette['brand-accent']}}>
+        <View style={{width:8,height:8,borderRadius:4,backgroundColor:palette['brand-accent']}}/>
+        <Text style={{color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12}}>Scanning nearby drivers…</Text>
+      </View>
+    </View>}
+  </View>;
 }
 
 function TripSteps({status}:{status:Trip['status']}){
@@ -487,7 +496,41 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>Paid</Text>
         </View>
       </View>}
-      {trip.status === 'completed' ? <><CashReceipt trip={trip} /><Rating key={trip.id} id={trip.id} /></> :
+      {trip.status === 'completed' ? <Reveal pop duration={280}><View style={{borderRadius:20,backgroundColor:palette['bg-surface-2'],borderWidth:1.5,borderColor:'#A7F3D0',overflow:'hidden',gap:0}}>
+        <View style={{backgroundColor:palette['brand-primary'],padding:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}>
+            <View style={{width:42,height:42,borderRadius:21,backgroundColor:'#10B981',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'rgba(255,255,255,0.4)'}}>
+              <Icon name="check" size={22} color="white"/>
+            </View>
+            <View style={{flex:1}}>
+              <Text style={{fontFamily:'Fraunces_700Bold',fontSize:18,color:'white'}}>You’ve arrived!</Text>
+              <Text style={{fontFamily:'PlusJakartaSans_500Medium',fontSize:12,color:'rgba(255,255,255,0.82)'}}>{trip.paymentMethod==='card'?'Card':trip.paymentMethod==='lankaqr'?'LankaQR':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')} · Completed</Text>
+            </View>
+          </View>
+          <View style={{alignItems:'flex-end'}}>
+            <Text style={{fontFamily:'Fraunces_800ExtraBold',fontSize:18,color:palette['brand-accent']}}>{fare(trip.fareMinor+(trip.tipMinor??0))}</Text>
+            {!!trip.tipMinor&&<Text style={{fontFamily:'PlusJakartaSans_700Bold',fontSize:11,color:'#A7F3D0'}}>incl. {fare(trip.tipMinor)} tip</Text>}
+          </View>
+        </View>
+        {trip.pickupIdentity&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:14,paddingVertical:11,backgroundColor:palette['bg-surface'],borderBottomWidth:1,borderColor:palette.border}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:9,flex:1}}>
+            <View style={{width:36,height:36,borderRadius:18,backgroundColor:palette['brand-primary-soft'],alignItems:'center',justifyContent:'center'}}>
+              <Text style={{fontFamily:'Fraunces_700Bold',fontSize:15,color:palette['brand-primary']}}>{trip.pickupIdentity.name.slice(0,1).toUpperCase()}</Text>
+            </View>
+            <View style={{flex:1}}>
+              <Text numberOfLines={1} style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',fontSize:14}]}>{trip.pickupIdentity.name}</Text>
+              <Text numberOfLines={1} style={[styles.muted,{fontSize:12}]}>{trip.pickupIdentity.colour} {trip.pickupIdentity.vehicle}</Text>
+            </View>
+          </View>
+          <View style={{paddingHorizontal:9,paddingVertical:4,borderRadius:8,backgroundColor:palette['brand-accent-soft'],borderWidth:1,borderColor:palette['brand-accent']}}>
+            <Text style={{fontFamily:'JetBrainsMono_700Bold',fontSize:12,color:palette['brand-primary']}}>{trip.pickupIdentity.plate}</Text>
+          </View>
+        </View>}
+        <View style={{padding:14,gap:12}}>
+          <CashReceipt trip={trip} />
+          <Rating key={trip.id} id={trip.id} initialTip={trip.tipMinor??0} />
+        </View>
+      </View></Reveal> :
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
           <Text style={styles.body}>{fare(trip.fareMinor)} · {trip.paymentMethod==='card'?'Card':trip.paymentMethod==='lankaqr'?'LankaQR':trip.paymentMethod==='wallet'?'Yamu Wallet':t('cash')}</Text>
           {['requested','assigned','arrived','in_progress'].includes(trip.status)&&trip.paymentStatus!=='paid'&&trip.paymentMethod!=='wallet'&&<Pressable accessibilityRole="button" disabled={busy||stale} onPress={()=>setInRidePayModal(true)}

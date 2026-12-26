@@ -5,7 +5,7 @@ import { GoogleMap, googleMapsEnabled, decodeRoute } from './GoogleMap';
 import { request } from './client';
 import { Places } from './Places';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, LayoutAnimation, Modal, PanResponder, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, UIManager, useWindowDimensions, View } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { currentPosition } from './position';
@@ -29,7 +29,24 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
 }){
   const {t}=useLanguage();
   const {height}=useWindowDimensions();
-  const mapHeight=Math.min(440,Math.max(260,Math.round(height*0.48)));
+  const [mapExpanded,setMapExpanded]=useState(false);
+  const toggleMapExpand=(next:boolean)=>{
+    if(Platform.OS==='android'&&UIManager.setLayoutAnimationEnabledExperimental){
+      try{UIManager.setLayoutAnimationEnabledExperimental(true);}catch{}
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setMapExpanded(next);
+  };
+  const sheetPan=useRef(PanResponder.create({
+    onMoveShouldSetPanResponder:(_,g)=>Math.abs(g.dy)>10&&Math.abs(g.dy)>Math.abs(g.dx),
+    onPanResponderRelease:(_,g)=>{
+      if(g.dy>28)toggleMapExpand(true);
+      else if(g.dy<-28)toggleMapExpand(false);
+    },
+  })).current;
+  const mapHeight=mapExpanded
+    ? Math.min(580,Math.max(360,Math.round(height*0.66)))
+    : Math.min(440,Math.max(260,Math.round(height*0.48)));
   const [active,select]=useState<keyof Stops>(initial?.pins.pickup?'dropoff':'pickup');
   const [draft,setDraft]=useState<RideDraft>(initial??emptyDraft);
   const {pins,stops,labels}=draft;
@@ -249,7 +266,11 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
       namesRef.current=next;setNames(next);setNameAttempt(value=>value+1);
     }}/>) }
     <Reveal duration={260}><View style={[styles.card,{borderTopLeftRadius:28,borderTopRightRadius:28,marginTop:!editing?-22:0}]}>
-      <View accessible={false} style={{width:40,height:5,borderRadius:99,backgroundColor:palette['border-strong'],alignSelf:'center'}}/>
+      <Pressable {...sheetPan.panHandlers} accessibilityRole="button" accessibilityLabel={mapExpanded?'Expand booking sheet':'Expand map'} onPress={()=>toggleMapExpand(!mapExpanded)}
+        style={{alignItems:'center',paddingTop:2,paddingBottom:8,gap:4}}>
+        <View accessible={false} style={{width:44,height:5,borderRadius:99,backgroundColor:palette['border-strong']}}/>
+        <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:palette['ink-secondary'],letterSpacing:0.4}}>{mapExpanded?'Drag up for booking options':'Drag down for full map'}</Text>
+      </Pressable>
       {(['pickup','dropoff'] as const).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:22,height:22,borderRadius:key==='pickup'?11:6,backgroundColor:key==='pickup'?palette['vivid-emerald']:palette['vivid-coral'],alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'900',fontSize:12}}>{key==='pickup'?'A':'B'}</Text></View>
         <View style={{flex:1,minWidth:0,paddingHorizontal:10,paddingVertical:8,borderWidth:1.5,borderColor:editing&&active===key?palette['brand-primary']:palette.border,borderRadius:11,backgroundColor:palette['bg-surface']}}><Text style={{fontSize:13,fontWeight:'700',color:palette['ink-secondary']}}>{key==='pickup'?t('pickup'):t('destination')}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={key==='pickup'?t('choosePickup'):t('chooseDestination')} disabled={disabled||locating} onPress={()=>startEdit(key)} style={{minHeight:36,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:8}}>
