@@ -1,0 +1,99 @@
+name: Android Play AAB (Staging)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    if: github.repository == 'saditha93/yamu-rider'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+      EXPO_NO_DOTENV: '1'
+      APP_VARIANT: staging
+      EXPO_PUBLIC_API_URL: https://api-staging.yamu.taxi
+      EXPO_PUBLIC_SUPABASE_URL: https://onbmbkmoukooltyaiarv.supabase.co
+      EXPO_PUBLIC_PASSKEYS: "1"
+      EXPO_PUBLIC_PASSKEY_RP_ID: downloads.yamu.taxi
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mN2lilv2aZ1t3kixD5tCDQ_cUpUI1Lz
+      APK_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: staging
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Configure Android ride alerts
+        env:
+          FIREBASE_ANDROID: ${{ secrets.YAMU_STAGING_GOOGLE_SERVICES }}
+        run: |
+          if [[ -n "$FIREBASE_ANDROID" ]]; then
+            printf '%s' "$FIREBASE_ANDROID" > google-services.json
+            echo "EXPO_PUBLIC_ANDROID_PUSH=1" >> "$GITHUB_ENV"
+          fi
+      - name: Configure staging maps
+        env:
+          MAPS_KEY: ${{ secrets.YAMU_STAGING_ANDROID_MAPS_KEY }}
+        run: |
+          if [[ -n "$MAPS_KEY" ]]; then
+            echo "YAMU_ANDROID_MAPS_KEY=$MAPS_KEY" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_GOOGLE_MAPS=1" >> "$GITHUB_ENV"
+          fi
+      - name: Generate local Android project
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          ./node_modules/.bin/expo prebuild --platform android --no-install
+          node ci/prepare.cjs
+      - name: Build release AAB
+        run: |
+          cd android
+          ./gradlew --no-daemon --max-workers=2 :app:bundleRelease
+      - name: Sign staging AAB
+        env:
+          YAMU_STAGING_SIGNING: ${{ secrets.YAMU_STAGING_SIGNING }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, shutil, subprocess, tempfile
+          from pathlib import Path
+          cfg = json.loads(base64.b64decode(os.environ['YAMU_STAGING_SIGNING'], validate=True))
+          out_dir = Path('dist/play')
+          out_dir.mkdir(parents=True, exist_ok=True)
+          aab = out_dir / 'yamu-rider-staging.aab'
+          shutil.copyfile('android/app/build/outputs/bundle/release/app-release.aab', aab)
+          with tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as tmp:
+              ks = Path(tmp) / 'staging.jks'
+              ks.write_bytes(base64.b64decode(cfg['keystore'], validate=True))
+              ks.chmod(0o600)
+              subprocess.run([
+                  'jarsigner', '-sigalg', 'SHA256withRSA', '-digestalg', 'SHA-256',
+                  '-keystore', str(ks), '-storepass', cfg['keystorePassword'],
+                  '-keypass', cfg['keyPassword'], str(aab), cfg['keyAlias'],
+              ], check=True)
+          subprocess.run(['jarsigner', '-verify', str(aab)], check=True)
+          print('Signed AAB ready:', aab, aab.stat().st_size)
+          PY
+      - name: Upload signed AAB artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: yamu-rider-staging-aab
+          path: mobile/dist/play/yamu-rider-staging.aab
+          if-no-files-found: error
+          retention-days: 7
