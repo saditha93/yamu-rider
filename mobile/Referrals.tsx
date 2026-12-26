@@ -17,7 +17,7 @@ export function Referrals(){
  return <View style={styles.card}><Text style={styles.heading}>{t('referrals')}</Text>
  {error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
  {data&&<><Text selectable style={styles.body}>{data.code}</Text>
- {data.enabled&&<><Text style={styles.body}>{fare(data.rewardMinor)} after your friend's first completed ride.</Text>
+ {data.enabled&&<><Text style={styles.body}>{fare(data.rewardMinor)} automatically credited to both Yamu Wallets after your friend's first completed ride.</Text>
  <Button secondary disabled={busy} label="Share referral" onPress={()=>void Share.share({message:'Yamu referral: '+data.code})}/>
  {!data.referred&&<><TextInput accessibilityLabel={t('referralCode')} style={styles.input} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={32}/><Button label={t('applyPromo')} disabled={busy||code.trim().length!==32} onPress={()=>void load({code})}/></>}
  </>}

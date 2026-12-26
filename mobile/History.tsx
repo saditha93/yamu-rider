@@ -60,7 +60,7 @@ function Record({ item, onRebook }: { item: Entry; onRebook?: (draft: RebookDraf
       {!!item.waitingMinor&&<Text style={styles.body}>Waiting charge included · {fare(item.waitingMinor)}</Text>}
     <View style={{flexDirection:'row',gap:8}}>
       {canRebook&&<View style={{flex:1}}><Button icon="car" label={t('rebookRide')} onPress={()=>onRebook?.({pickup:item.mapDetails!.pickup!,dropoff:item.mapDetails!.dropoff!,stops:item.mapDetails?.stops??[],pickupLabel:item.pickup,dropoffLabel:item.dropoff})}/></View>}
-      <View style={{flex:1}}><Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Review & support'}
+      <View style={{flex:1}}><Button secondary label={expanded ? 'Close details' : item.issue ? 'Support · ' + item.issue.status : 'Lost item / Issue'}
         onPress={() => setExpanded(v => !v)} /></View>
     </View>
     <View style={{ display: expanded ? "flex" : "none", gap: 10 }}>

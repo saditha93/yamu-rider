@@ -16,7 +16,7 @@ import { Rating } from './History';
 import {GoogleMap,googleMapsEnabled,decodeRoute} from './GoogleMap';
 import { PinMap, type Area, type RideDraft } from './PinMap';
 import { useEffect, useCallback, useRef, useState } from 'react';
-import { Animated,Easing,Image,useWindowDimensions,AppState, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated,Easing,Image,useWindowDimensions,AppState, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fare, request, type Trip } from './client';
 import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
@@ -242,6 +242,8 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,lankaQrEnabled:false,provider:'paypal',lkrPerUsd:300});
   const [walletBalanceMinor,setWalletBalanceMinor]=useState(0);
   const [savedCards,setSavedCards]=useState<SavedCard[]>([]);
+  const [packages,setPackages]=useState<{id:string;code:string;name:string;kind:string;hours:number;includedKm:number;extraKmMinor:number;baseFareMinor:number;description:string}[]>([]);
+  const [selectedPkg,setSelectedPkg]=useState<{id:string;code:string;name:string;kind:string;hours:number;includedKm:number;extraKmMinor:number;baseFareMinor:number;description:string}>();
   const [lankaQr,setLankaQr]=useState<{tripId:string;reference:string;amountMinor:number;qrImageBase64:string}>();
   const [inRidePayModal,setInRidePayModal]=useState(false);
   useEffect(()=>{if(paymentMethod==='card'&&savedCards.length===0)setPaymentMethod('cash');},[savedCards.length,paymentMethod]);
@@ -319,7 +321,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         }
       } else {
         const started = revision.current;
-        const [available, reservations, vehicleCategories, paymentConfig, walletData, pubCfg, cardsData] = await Promise.all([
+        const [available, reservations, vehicleCategories, paymentConfig, walletData, pubCfg, cardsData, pkgsData] = await Promise.all([
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
@@ -327,6 +329,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           request<{balanceMinor:number}>('wallet',undefined,signal).catch(()=>null),
           request<{announcementBanner?:string}>('config/public',undefined,signal).catch(()=>null),
           request<SavedCard[]>('cards',undefined,signal).catch(()=>null),
+          request<{id:string;code:string;name:string;kind:string;hours:number;includedKm:number;extraKmMinor:number;baseFareMinor:number;description:string}[]>('packages',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip&&!additional.current) apply(active.trip);
@@ -335,6 +338,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           if (walletData) setWalletBalanceMinor(walletData.balanceMinor ?? 0);
           if (pubCfg) setAnnouncementBanner(pubCfg.announcementBanner ?? '');
           if (cardsData) setSavedCards(cardsData);
+          if (pkgsData) setPackages(pkgsData);
           if(vehicleCategories)setCategories(vehicleCategories);
           if(paymentConfig)setPaymentCfg(paymentConfig);
         }
@@ -446,6 +450,13 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           <View style={{flex:1}}><TripChat key={'chat:'+trip.id} id={trip.id}/></View>
           <View style={{flex:1}}><Safety tripId={trip.id}/></View>
         </View>
+        <Button secondary icon="phone" label="Call driver (privacy-masked)" disabled={busy||stale} onPress={()=>void action(async()=>{
+          const res=await request<{dialNumber:string;note:string}>('trips/'+trip.id+'/call',{});
+          Alert.alert('Privacy-masked call',`${res.note}\n\nDial ${res.dialNumber}?`,[
+            {text:'Cancel',style:'cancel'},
+            {text:'Call',onPress:()=>void Linking.openURL('tel:'+res.dialNumber.replace(/[^+\d]/g,'')).catch(()=>{})},
+          ]);
+        })}/>
       </>}
       {trip.pickupAt && <Text style={styles.body}>Scheduled · {pickupTime(trip.pickupAt)}</Text>}
       {(trip.status==='assigned'||trip.status==='in_progress') && <TrafficEta key={trip.id+trip.status+trip.version} id={trip.id} phase={trip.status}/>}
@@ -714,6 +725,40 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
       {!areaPicker&&area?.center&&<PinMap key={area.id+':'+placeRevision} area={{...area,center:area.center}} disabled={busy || stale} initial={draft} onDraft={next=>{setDraft(next);setError('');}}
         categories={categories.map(c=>({code:c.code,name:c.name,icon:categoryIcons[c.code]??'car'}))} selectedCategory={preferredCategory??categories[0]?.code} onCategory={setPreferredCategory}
         quote={(pickup,dropoff,stops,labels)=>{const plan={pins:{pickup,dropoff},stops,labels};setDraft(plan);compareFares(area.id,plan);}} />}
+      {!areaId&&packages.length>0&&<View style={[styles.card,{gap:10}]}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={styles.heading}>Hourly &amp; Outstation Packages</Text>
+          <Text style={[styles.muted,{fontSize:11}]}>Sri Lanka</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
+          {packages.map(pkg=><Pressable key={pkg.id} accessibilityRole="button" onPress={()=>setSelectedPkg(pkg)}
+            style={({pressed})=>({width:210,padding:13,borderRadius:16,backgroundColor:palette['bg-surface-2'],borderWidth:1.5,borderColor:palette.border,gap:5,opacity:pressed?0.8:1})}>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+              <View style={{paddingHorizontal:8,paddingVertical:2,borderRadius:99,backgroundColor:pkg.kind==='outstation'?'#E4F3EB':palette['brand-accent-soft']}}>
+                <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary'],textTransform:'uppercase'}}>{pkg.kind}</Text>
+              </View>
+              <Text style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color:palette['ink-secondary']}}>{pkg.hours}h · {pkg.includedKm}km</Text>
+            </View>
+            <Text numberOfLines={1} style={[styles.body,{fontFamily:'PlusJakartaSans_700Bold',fontSize:14}]}>{pkg.name}</Text>
+            <Text style={{fontFamily:'Fraunces_700Bold',fontSize:16,color:palette['brand-primary']}}>{fare(pkg.baseFareMinor)}</Text>
+            <Text numberOfLines={2} style={[styles.muted,{fontSize:11}]}>{pkg.description}</Text>
+          </Pressable>)}
+        </ScrollView>
+      </View>}
+      {selectedPkg&&<Modal transparent animationType="none" onRequestClose={()=>setSelectedPkg(undefined)}>
+        <View style={{flex:1,backgroundColor:'rgba(11,63,54,.48)',justifyContent:'flex-end'}}>
+          <Reveal duration={240}><SafeAreaView edges={['bottom']} accessibilityViewIsModal style={{backgroundColor:palette['bg-surface'],borderTopLeftRadius:28,borderTopRightRadius:28,padding:18,gap:12}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
+              <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{selectedPkg.name}</Text>
+              <Pressable accessibilityRole="button" onPress={()=>setSelectedPkg(undefined)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close"/></Pressable>
+            </View>
+            <Text style={[styles.title,{color:palette['brand-primary']}]}>{fare(selectedPkg.baseFareMinor)}</Text>
+            <Text style={styles.body}>Includes {selectedPkg.hours} hours &amp; {selectedPkg.includedKm} km · Extra km {fare(selectedPkg.extraKmMinor)}/km</Text>
+            {!!selectedPkg.description&&<Text style={styles.muted}>{selectedPkg.description}</Text>}
+            <Button icon="car" label="Set pickup & dropoff for package" onPress={()=>{setSelectedPkg(undefined);if(!areaId&&mapAreas[0])setAreaId(mapAreas[0].id);}}/>
+          </SafeAreaView></Reveal>
+        </View>
+      </Modal>}
       {!areaId&&<Upcoming items={items} disabled={busy || stale} cancel={id=>void action(async()=>{
         setItems(await request<Reservation[]>('schedules/'+id+'/cancel',{}));
       })}/>}
