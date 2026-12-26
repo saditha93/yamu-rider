@@ -1,11 +1,23 @@
 import {sendEmailCode} from './emailAccess';
 import {useEffect,useRef,useState} from 'react';
-import {Pressable,Text,TextInput,View} from 'react-native';
+import {AppState,Pressable,Text,TextInput,View} from 'react-native';
 import {auth} from './client';
 import {Reveal} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage,type Message} from './Language';
 import {Button,styles} from './Ui';
+
+let ClipboardMod: { getStringAsync?: () => Promise<string>; setStringAsync?: (text: string) => Promise<boolean> } | null = null;
+try { ClipboardMod = require('expo-clipboard'); } catch { ClipboardMod = null; }
+
+function extractOtp(raw: string, len: number): string {
+  const spaced = raw.match(/\b(\d{3})[\s-](\d{3})\b/);
+  if (spaced) return (spaced[1] + spaced[2]).slice(0, len);
+  const exact = raw.match(new RegExp(`\\b(\\d{${len}})\\b`));
+  if (exact) return exact[1];
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === len ? digits : '';
+}
 
 export function PhoneAccess({
   register,
@@ -44,6 +56,8 @@ export function PhoneAccess({
   const [sending,setSending]=useState(false);
   const [until,setUntil]=useState(0);
   const [seconds,setSeconds]=useState(0);
+  const [clipNotice,setClipNotice]=useState('');
+  const lastAutoPasted=useRef('');
   const pending=useRef(false);
   const codeInputRef=useRef<TextInput>(null);
   const local=number.replace(/^0/,'');
@@ -66,9 +80,37 @@ export function PhoneAccess({
   },[phone,showProfile,updated]);
 
   function handleCodeChange(raw:string){
-    const digits=raw.replace(/\D/g,'').slice(0,codeLength);
+    const extracted=extractOtp(raw,codeLength);
+    const digits=extracted||raw.replace(/\D/g,'').slice(0,codeLength);
     setCode(digits);
+    if(clipNotice)setClipNotice('');
   }
+
+  async function pasteFromClipboard(manual:boolean){
+    if(!ClipboardMod?.getStringAsync)return;
+    try{
+      const text=await ClipboardMod.getStringAsync();
+      const otp=extractOtp(text||'',codeLength);
+      if(otp&&otp.length===codeLength){
+        if(!manual&&otp===lastAutoPasted.current)return;
+        lastAutoPasted.current=otp;
+        setCode(otp);
+        setClipNotice(manual?'Code pasted':'Code auto-pasted from clipboard');
+      }else if(manual){
+        setClipNotice('No 6-digit code found in clipboard');
+      }
+    }catch{
+      if(manual)setClipNotice('Clipboard unavailable');
+    }
+  }
+
+  useEffect(()=>{
+    if(!phone||showProfile||updated)return;
+    const sub=AppState.addEventListener('change',state=>{
+      if(state==='active')void pasteFromClipboard(false);
+    });
+    return()=>sub.remove();
+  },[phone,showProfile,updated]);
 
   async function send(){
     if(!auth||pending.current||busy||seconds>0||!valid)return;
@@ -127,17 +169,23 @@ export function PhoneAccess({
             </View>;
           })}
         </View>
-        <TextInput ref={codeInputRef} value={code} onChangeText={handleCodeChange} maxLength={codeLength}
+        <TextInput ref={codeInputRef} value={code} onChangeText={handleCodeChange} maxLength={32}
           keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" importantForAutofill="yes"
           autoCorrect={false} spellCheck={false} caretHidden selectionColor="transparent" contextMenuHidden={false}
           accessibilityLabel={t(emailFlow?'recoveryCode':'phoneCode')} editable={!disabled}
           style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0.015,fontSize:1}}/>
       </View>
-      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-        <Text style={[styles.muted,{flex:1}]}>{t('otpPasteHint')}</Text>
-        {code.length>0&&<Pressable accessibilityRole="button" disabled={disabled} onPress={()=>{setCode('');codeInputRef.current?.focus();}} hitSlop={8}>
-          <Text style={[styles.authLink,{fontSize:13}]}>{t('clearCode')}</Text>
-        </Pressable>}
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
+        <Text style={[styles.muted,{flex:1,minWidth:120}]}>{clipNotice||t('otpPasteHint')}</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+          <Pressable accessibilityRole="button" disabled={disabled} onPress={()=>void pasteFromClipboard(true)}
+            style={({pressed})=>({paddingHorizontal:11,paddingVertical:6,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed||disabled?0.65:1})}>
+            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>Paste code</Text>
+          </Pressable>
+          {code.length>0&&<Pressable accessibilityRole="button" disabled={disabled} onPress={()=>{setCode('');setClipNotice('');codeInputRef.current?.focus();}} hitSlop={8}>
+            <Text style={[styles.authLink,{fontSize:13}]}>{t('clearCode')}</Text>
+          </Pressable>}
+        </View>
       </View>
       <Button icon="check" label={t(emailRegistration?'completeRegistration':register?'continue':'phoneVerify')} disabled={disabled||code.length!==codeLength}
         onPress={()=>{if(register&&!emailRegistration)setShowProfile(true);else void confirm();}}/>
