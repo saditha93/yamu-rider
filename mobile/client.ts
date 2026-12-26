@@ -29,7 +29,10 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
   const timer = setTimeout(abort, path === 'account/register' || path === 'me' ? 15000 : 8000);
   try {
     const url = new URL('/v1/' + path, apiUrl);
-    const headers: Record<string, string> = { Authorization: 'Bearer ' + session.access_token };
+    const headers: Record<string, string> = {
+      Authorization: 'Bearer ' + session.access_token,
+      'x-yamu-role': 'rider',
+    };
     if (url.origin === 'https://api-staging.yamu.taxi') {
       // Vercel validates the staging account before forwarding the request to Yamu.
       headers['x-vercel-trusted-oidc-idp-token'] = session.access_token;

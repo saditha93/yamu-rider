@@ -18,7 +18,46 @@ const pointKey=(point:Point)=>`${point.latitude},${point.longitude}`;
 const isGeneric=(label?:string)=>!label||['Current location','Recent destination','Selected on map'].includes(label)||/^[-+]?\d+(\.\d+)?,\s*[-+]?\d+(\.\d+)?$/.test(label);
 
 export type RideDraft={pins:Stops;stops:Point[];labels:{pickupLabel?:string;dropoffLabel?:string}};
-type Suggestion=Point & {label:string};
+type Suggestion=Point & {label:string;category?:string;distanceKm?:number};
+const INTENT_CHIPS=[
+  {label:'Station',query:'railway station'},
+  {label:'Bus Stand',query:'bus stand'},
+  {label:'Hospital',query:'hospital'},
+  {label:'Hotel',query:'hotel'},
+  {label:'Food',query:'restaurant'},
+  {label:'Market',query:'supermarket'},
+  {label:'Bank / ATM',query:'bank atm'},
+  {label:'Temple',query:'temple'},
+] as const;
+const LOCAL_SYNONYMS:Record<string,string[]>={
+  train:['railway','station','stn'],rail:['railway','station'],stn:['station'],
+  hosp:['hospital','clinic','medical'],doc:['hospital','clinic'],
+  bus:['bus stand','terminal','ctb'],food:['restaurant','cafe','bakery'],
+  stay:['hotel','resort','villa'],mkt:['market','supermarket'],
+};
+function fuzzyLocalMatch(label:string,rawQuery:string):boolean{
+  const q=rawQuery.trim().toLowerCase();
+  if(!q)return true;
+  const hay=label.toLowerCase();
+  if(hay.includes(q))return true;
+  const tokens=q.split(/\s+/).filter(Boolean);
+  return tokens.every(tok=>{
+    if(hay.includes(tok))return true;
+    const syns=LOCAL_SYNONYMS[tok];
+    if(syns&&syns.some(s=>hay.includes(s)))return true;
+    if(tok.length>=3){
+      return hay.split(/\s+/).some(w=>{
+        if(w.startsWith(tok.slice(0,2))&&Math.abs(w.length-tok.length)<=2){
+          let diff=0;
+          for(let i=0;i<Math.min(w.length,tok.length);i++)if(w[i]!==tok[i])diff++;
+          return diff+Math.abs(w.length-tok.length)<=2;
+        }
+        return false;
+      });
+    }
+    return false;
+  });
+}
 const emptyDraft:RideDraft={pins:{},stops:[],labels:{}};
 function km(a:Point,b:Point){const rad=Math.PI/180;const dLat=(a.latitude-b.latitude)*rad;const dLon=(a.longitude-b.longitude)*rad;const h=Math.sin(dLat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,h)));}
 
@@ -118,14 +157,29 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     request<(Point&{id:string;name:string;category:string})[]>('landmarks/'+area.id,undefined,ctrl.signal).then(rows=>{
       if(!ctrl.signal.aborted&&Array.isArray(rows))setLandmarks(rows.filter(p=>inside(p)));
     }).catch(()=>{});
-    if(!initial?.pins.pickup)void Location.getForegroundPermissionsAsync().then(async permission=>{
-      if(!permission.granted||!mounted.current||touchedPickup.current)return;
-      const fix=await Location.getLastKnownPositionAsync({maxAge:30000,requiredAccuracy:100});
-      if(fix&&mounted.current&&!touchedPickup.current&&inside(fix.coords)){
-        const point={latitude:fix.coords.latitude,longitude:fix.coords.longitude};const previous=draftRef.current;
-        commit({...previous,pins:{...previous.pins,pickup:point},labels:{...previous.labels,pickupLabel:'Current location'}});setFocus(point);select('dropoff');
-      }
-    }).catch(()=>{});
+    if(!initial?.pins.pickup)void (async()=>{
+      try{
+        let permission=await Location.getForegroundPermissionsAsync();
+        if(!permission.granted&&permission.canAskAgain){
+          permission=await Location.requestForegroundPermissionsAsync();
+        }
+        if(!permission.granted||!mounted.current||touchedPickup.current)return;
+        setLocating(true);
+        let fix=await Location.getLastKnownPositionAsync({maxAge:180000});
+        if(!fix||!fix.coords||!inside(fix.coords)){
+          const live=await currentPosition().catch(()=>null);
+          if(live?.coords)fix=live;
+        }
+        if(fix&&mounted.current&&!touchedPickup.current&&inside(fix.coords)){
+          const point={latitude:fix.coords.latitude,longitude:fix.coords.longitude};
+          const previous=draftRef.current;
+          commit({...previous,pins:{...previous.pins,pickup:point},labels:{...previous.labels,pickupLabel:'Current location'}});
+          setFocus(point);
+          select('dropoff');
+        }
+      }catch{}
+      finally{if(mounted.current)setLocating(false);}
+    })();
     return()=>{mounted.current=false;ctrl.abort();};
   },[area.id]);
   const probePoint=pins.pickup??area.center;
@@ -172,7 +226,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
   }
   useEffect(()=>{
     setRemote([]);setSearchError('');setSearching(false);
-    const text=query.trim();if(!editing||disabled||!googleMapsEnabled||text.length<3)return;
+    const text=query.trim();if(!editing||disabled||text.length<2)return;
     const controller=new AbortController();
     const timer=setTimeout(async()=>{
       if(remaining.current<=0){setSearchError('Search limit reached. Choose a saved place or map pin.');return;}
@@ -180,7 +234,7 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
       try{const results=await request<Suggestion[]>('map-address',{address:text,routeId:area.id},controller.signal);if(!controller.signal.aborted)setRemote(results);}
       catch(e){if(!controller.signal.aborted)setSearchError(e instanceof Error?e.message:'Search unavailable. Choose on map.');}
       finally{if(!controller.signal.aborted)setSearching(false);}
-    },750);
+    },350);
     return()=>{clearTimeout(timer);controller.abort();};
   },[query,editing,disabled,area.id]);
   const [road,setRoad]=useState<{signature:string;encodedPolyline:string}>();
@@ -218,8 +272,8 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
     finally{if(mounted.current)setLocating(false);}
   }
   function startEdit(key:keyof Stops){select(key);setAddingStop(false);setQuery('');setEditing(true);setRemote([]);setSearchError('');}
-  const local=saved.filter(p=>!query.trim()||p.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0,4);
-  const suggestions=[...local,...remote.filter(p=>!local.some(s=>km(p,s)<.025))].slice(0,6);
+  const local=saved.filter(p=>fuzzyLocalMatch(p.label,query)).slice(0,4);
+  const suggestions=[...remote,...local.filter(s=>!remote.some(r=>km(r,s)<.035))].slice(0,8);
   function chooseMap(point:Point){if(!disabled&&!locating)place(point,addingStop?'stop':active);}
   function swapRoute(){
     if(!pins.pickup||!pins.dropoff)return;
@@ -323,14 +377,25 @@ export function PinMap({area,disabled,quote,initial,onDraft,categories=[],select
               <View style={{flex:1}}><Button secondary icon="compass" label={t(locating?'locating':'useLocation')} disabled={disabled||locating} onPress={()=>void locate(active)}/></View>
               <View style={{flex:1}}><Button secondary icon="mapPin" label={t('chooseMap')} disabled={locating} onPress={()=>{setEditing(false);setQuery('');Keyboard.dismiss();}}/></View>
             </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,paddingVertical:2}}>
+              {INTENT_CHIPS.map(chip=><Pressable key={chip.label} accessibilityRole="button" disabled={disabled}
+                onPress={()=>setQuery(chip.query)}
+                style={({pressed})=>({paddingHorizontal:11,paddingVertical:7,borderRadius:99,backgroundColor:query.toLowerCase()===chip.query?palette['brand-primary']:palette['bg-surface'],borderWidth:1,borderColor:query.toLowerCase()===chip.query?palette['brand-primary']:palette.border,opacity:pressed?0.75:1})}>
+                <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:query.toLowerCase()===chip.query?'white':palette['brand-primary']}}>{chip.label}</Text>
+              </Pressable>)}
+            </ScrollView>
             <Text style={styles.heading}>{query.trim()?t('nearby'):t('saved')}</Text>
             {suggestions.map((p,i)=><Pressable accessibilityRole="button" key={p.label+i} disabled={disabled||locating} onPress={()=>place(p,active,p.label,true)}
               style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,minHeight:60,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:14,backgroundColor:palette['bg-surface'],opacity:pressed?0.7:1})}>
               <View style={{width:35,height:35,borderRadius:11,alignItems:'center',justifyContent:'center',backgroundColor:palette['bg-surface-2']}}><Icon name="mapPin" size={19}/></View>
-              <Text style={[styles.body,{flex:1}]}>{p.label==='Recent destination'?t('pPin'):p.label}</Text><Icon name="navigation"  size={17}/>
+              <View style={{flex:1,gap:2}}>
+                <Text style={styles.body}>{p.label==='Recent destination'?t('pPin'):p.label}</Text>
+                {(p.category||p.distanceKm!=null)&&<Text style={[styles.muted,{fontSize:11}]}>{[p.category,p.distanceKm!=null?`${p.distanceKm} km away`:null].filter(Boolean).join(' · ')}</Text>}
+              </View>
+              <Icon name="navigation" size={17}/>
             </Pressable>)}
             {searching&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{t('pFinding')}</Text>}
-            {!searching&&!suggestions.length&&<Text style={styles.muted}>{t(query.trim().length<3?'pType':'pEmpty')}</Text>}
+            {!searching&&!suggestions.length&&<Text style={styles.muted}>{t(query.trim().length<2?'pType':'pEmpty')}</Text>}
             {!!searchError&&<Text accessibilityRole="alert" style={styles.error}>{searchError}</Text>}
             {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           </ScrollView>

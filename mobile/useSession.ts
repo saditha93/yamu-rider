@@ -224,13 +224,17 @@ export function useSession(role: 'rider' | 'driver') {
     await completeSignIn(async()=>{
       const {error}=await verifyEmailCode(client,email,token);
       if(error){setError(localized('phoneCodeError'));return false;}
-      try{await request('me');}
-      catch(err){
-        if(err instanceof AccessDenied){
-          const fallbackName=email.trim().split('@')[0].replace(/[^a-zA-Z0-9 ]+/g,' ').trim().slice(0,40)||'Yamu Rider';
-          try{await request('account/register',{role,name:fallbackName.length>=2?fallbackName:'Yamu Rider'});}
-          catch{}
-        }
+      let needsRole = false;
+      try {
+        const me = await request<{ role?: string; roles?: string[] }>('me');
+        if (me.role !== role && !me.roles?.includes(role)) needsRole = true;
+      } catch (err) {
+        if (err instanceof AccessDenied) needsRole = true;
+      }
+      if (needsRole) {
+        const fallbackName = email.trim().split('@')[0].replace(/[^a-zA-Z0-9 ]+/g, ' ').trim().slice(0, 40) || 'Yamu Rider';
+        try { await request('account/register', { role, name: fallbackName.length >= 2 ? fallbackName : 'Yamu Rider' }); }
+        catch {}
       }
       return true;
     });

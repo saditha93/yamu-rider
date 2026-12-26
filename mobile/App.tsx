@@ -239,7 +239,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [later,setLater] = useState(false);
   const [bookingPanel,setBookingPanel]=useState<'fare'|'options'|'payment'>();
   const [paymentMethod,setPaymentMethod]=useState<'cash'|'lankaqr'|'card'|'wallet'>('cash');
-  const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,lankaQrEnabled:false,provider:'paypal',lkrPerUsd:300});
+  const [paymentCfg,setPaymentCfg]=useState<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'payhere'|'paypal'|'stripe';lkrPerUsd?:number}>({cardEnabled:false,lankaQrEnabled:false,provider:'payhere',lkrPerUsd:300});
   const [walletBalanceMinor,setWalletBalanceMinor]=useState(0);
   const [savedCards,setSavedCards]=useState<SavedCard[]>([]);
   const [packages,setPackages]=useState<{id:string;code:string;name:string;kind:string;hours:number;includedKm:number;extraKmMinor:number;baseFareMinor:number;description:string}[]>([]);
@@ -308,7 +308,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         const [available,vehicleCategories,paymentConfig,cardsData]=await Promise.all([
           request<Route[]>('routes',undefined,signal),
           request<Category[]>('categories',undefined,signal),
-          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
+          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'payhere'|'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
           request<SavedCard[]>('cards',undefined,signal).catch(()=>null),
         ]);
         if(signal.aborted||pending.current||ride.current!==observed)return;
@@ -325,7 +325,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
-          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
+          request<{cardEnabled:boolean;lankaQrEnabled?:boolean;provider:'payhere'|'paypal'|'stripe';lkrPerUsd?:number}>('payments/config',undefined,signal).catch(()=>null),
           request<{balanceMinor:number}>('wallet',undefined,signal).catch(()=>null),
           request<{announcementBanner?:string}>('config/public',undefined,signal).catch(()=>null),
           request<SavedCard[]>('cards',undefined,signal).catch(()=>null),

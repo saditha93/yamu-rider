@@ -27,6 +27,7 @@ export function PhoneAccess({
   changeNumber=false,
   recover=false,
   emailRegistration=false,
+  role='rider',
   onUsePassword,
   onUsePasskey,
   onSwitchToRegister,
@@ -38,11 +39,15 @@ export function PhoneAccess({
   changeNumber?:boolean;
   recover?:boolean;
   emailRegistration?:boolean;
+  role?:'rider'|'driver';
   onUsePassword?:()=>void;
   onUsePasskey?:()=>void;
   onSwitchToRegister?:()=>void;
 }){
   const {t}=useLanguage();
+  const [smsAvailable,setSmsAvailable]=useState(false);
+  const [useSms,setUseSms]=useState(false);
+  const [smsError,setSmsError]=useState('');
   const [email,setEmail]=useState('');
   const [number,setNumber]=useState('');
   const [phone,setPhone]=useState('');
@@ -61,10 +66,19 @@ export function PhoneAccess({
   const pending=useRef(false);
   const codeInputRef=useRef<TextInput>(null);
   const local=number.replace(/^0/,'');
-  const valid=(!(recover||emailRegistration)?/^7[0-9]{8}$/.test(local):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))&&(!emailRegistration||name.trim().length>=2);
+  const emailFlow=(recover||emailRegistration)&&!useSms;
+  const valid=(!emailFlow?/^7[0-9]{8}$/.test(local):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))&&(!emailRegistration||name.trim().length>=2);
   const disabled=busy||sending;
-  const emailFlow=recover||emailRegistration;
   const codeLength=6;
+  const apiBase=(process.env.EXPO_PUBLIC_API_URL??'').replace(/\/$/,'');
+  useEffect(()=>{
+    if(changeNumber||!apiBase)return;
+    let live=true;
+    fetch(`${apiBase}/v1/auth/sms/config`).then(r=>r.ok?r.json():null).then((d:{enabled?:boolean}|null)=>{
+      if(live&&d?.enabled)setSmsAvailable(true);
+    }).catch(()=>{});
+    return()=>{live=false;};
+  },[changeNumber,apiBase]);
   useEffect(()=>{
     if(!until)return;
     function update(){setSeconds(Math.max(0,Math.ceil((until-Date.now())/1000)));}
@@ -114,9 +128,20 @@ export function PhoneAccess({
 
   async function send(){
     if(!auth||pending.current||busy||seconds>0||!valid)return;
-    pending.current=true;setSending(true);setSendErrorKey(undefined);
+    pending.current=true;setSending(true);setSendErrorKey(undefined);setSmsError('');
     try{
       const destination=emailFlow?email.trim().toLowerCase():'+94'+local;
+      if(useSms&&apiBase){
+        const res=await fetch(`${apiBase}/v1/auth/sms/send`,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({phone:destination,role,...(name.trim().length>=2?{name:name.trim()}:{})}),
+        });
+        const body=await res.json().catch(()=>({})) as {message?:string};
+        if(!res.ok){setSmsError(body.message||'Could not send SMS code.');return;}
+        setPhone(destination);setCode('');setShowProfile(false);setSeconds(60);setUntil(Date.now()+60000);
+        return;
+      }
       const {error}=emailFlow?await sendEmailCode(auth.auth,destination,emailRegistration):changeNumber?await auth.auth.updateUser({phone:destination}):await auth.auth.signInWithOtp({phone:destination,options:{channel,shouldCreateUser:register}});
       if(error){
         const errCode=typeof (error as {code?:string}).code==='string'?(error as {code?:string}).code:'';
@@ -136,6 +161,23 @@ export function PhoneAccess({
   }
 
   async function confirm(){
+    if(useSms&&apiBase&&auth){
+      if(pending.current)return;
+      pending.current=true;setSending(true);setSmsError('');
+      try{
+        const res=await fetch(`${apiBase}/v1/auth/sms/verify`,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({phone,code,role,...(name.trim().length>=2?{name:name.trim()}:{})}),
+        });
+        const body=await res.json().catch(()=>({})) as {tokenHash?:string;message?:string};
+        if(!res.ok||!body.tokenHash){setSmsError(body.message||'Incorrect SMS code.');return;}
+        const {error:otpErr}=await auth.auth.verifyOtp({token_hash:body.tokenHash,type:'magiclink'});
+        if(otpErr)setSmsError(otpErr.message||'Could not sign in with SMS code.');
+      }catch{setSmsError('Could not verify SMS code. Try again.');}
+      finally{pending.current=false;setSending(false);}
+      return;
+    }
     if(!changeNumber){await verify?.(phone,code,register?name.trim():undefined);return;}
     if(!auth||pending.current)return;
     pending.current=true;setSending(true);setChangeError(false);
@@ -149,6 +191,16 @@ export function PhoneAccess({
 
   return <Reveal duration={230}><View style={styles.card}>
     <Text accessibilityRole="header" style={styles.heading}>{t(emailRegistration?'completeRegistration':recover?'signIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
+    {smsAvailable&&!changeNumber&&!phone&&<View style={{flexDirection:'row',gap:6,padding:4,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+      {([['email','Email'],['sms','+94 SMS']] as const).map(([m,lbl])=>{
+        const sel=(m==='sms')===useSms;
+        return <Pressable key={m} accessibilityRole="tab" accessibilityState={{selected:sel}} onPress={()=>{setUseSms(m==='sms');setSmsError('');setSendErrorKey(undefined);}}
+          style={{flex:1,minHeight:36,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:sel?palette['brand-primary']:'transparent'}}>
+          <Text style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:sel?'white':palette['ink-secondary']}}>{lbl}</Text>
+        </Pressable>;
+      })}
+    </View>}
+    {!!smsError&&<Text accessibilityRole="alert" style={styles.error}>{smsError}</Text>}
     {register&&!emailRegistration&&<View accessibilityLabel={t(showProfile?'registrationProfile':'registrationMobile')} style={{flexDirection:'row',gap:6}}>
       {[false,true].map(profile=><View key={String(profile)} style={{flex:1,height:5,borderRadius:5,
         backgroundColor:profile&&!showProfile?palette['bg-surface-3']:palette['brand-accent']}}/>)}
