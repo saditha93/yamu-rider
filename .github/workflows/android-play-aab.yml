@@ -1,5 +1,7 @@
 name: Android Play AAB (Staging)
 on:
+  push:
+    tags: ['aab-staging-*']
   workflow_dispatch:
 
 permissions:
