@@ -1,6 +1,7 @@
 name: Android Play AAB (Staging)
 on:
   push:
+    branches: [staging]
     tags: ['aab-staging-*']
   workflow_dispatch:
 
@@ -99,3 +100,13 @@ jobs:
           path: mobile/dist/play/yamu-rider-staging.aab
           if-no-files-found: error
           retention-days: 7
+      - name: Publish to Google Play Internal Testing
+        if: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: taxi.yamu.rider.staging
+          releaseFiles: mobile/dist/play/yamu-rider-staging.aab
+          track: internal
+          status: completed
+          releaseName: Staging v${{ github.run_number }}
