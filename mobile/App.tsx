@@ -23,13 +23,19 @@ import {Shell,type PlaceSelection,type RebookDraft} from './Shell';
 import {SavedCards,type SavedCard} from './SavedCards';
 import {alertRiderUpdate,setupRiderAlertChannel} from './RideAlerts';
 import {Button,CashReceipt,notifySync,styles,useForegroundRefresh} from './Ui';
+import {VehicleArt} from './VehicleArt';
 
 type Route = Area & { dropoff: string };
-type Category={code:string;name:string;seats:number;multiplier:number};
+type Category={
+  code:string;name:string;seats:number;multiplier:number;
+  firstKmIncluded?:number;firstKmMinor?:number;extraKmMinor?:number;perMinMinor?:number;minFareMinor?:number;
+  promoBadge?:string|null;imageUrl?:string|null;sortOrder?:number;
+};
+type AvailablePromo={code:string;percent:number;fixedMinor:number;expiresAt:string;firstRide:boolean;categoryCode:string|null};
 const categoryIcons:Record<string,IconName>={tuk:'tuk',flex:'car',economy:'car',standard:'car',car:'car',van:'van',xl:'van'};
-const categoryAccents:Record<string,string>={tuk:'#10B981',flex:'#0EA5E9',economy:'#0EA5E9',standard:'#FFB82E',car:'#FFB82E',van:'#7C3AED',xl:'#7C3AED'};
+const categoryAccents:Record<string,string>={tuk:'#0F766E',flex:'#0284C7',economy:'#0284C7',standard:'#E8A838',car:'#E8A838',van:'#6D28D9',xl:'#6D28D9'};
 
-type Quote = Route & { originalFareMinor?:number;discountMinor?:number;promotionCode?:string|null; categoryName?:string;categoryCode?:string;encodedPolyline?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number };
+type Quote = Route & { originalFareMinor?:number;discountMinor?:number;promotionCode?:string|null; categoryName?:string;categoryCode?:string;encodedPolyline?:string; stops?:{latitude:number;longitude:number}[]; schedule?: Window; fareMinor: number; expiresAt: string; meters?: number; distanceSource?:string; durationSeconds?:number; baseMinor?: number; perKmMinor?: number; firstKmIncluded?: number; firstKmMinor?: number; extraKmMinor?: number; pricingMode?: string };
 
 function DriverPosition({ point }: { point: NonNullable<Trip['driverLocation']> }) {
   const {t}=useLanguage();
@@ -186,43 +192,48 @@ function CancelRide({ disabled, cancel, cancellationMinor }: { disabled: boolean
   </View>;
 }
 
-function VehicleCard({category,option,selected,disabled,onPress,single}:{
+function VehicleCard({category,option,selected,disabled,onPress}:{
   category:Category;option:Quote;selected:boolean;disabled:boolean;onPress:()=>void;single:boolean;
 }){
   const {t}=useLanguage();
-  const {width,fontScale}=useWindowDimensions();
   const motion=useMotion();
   const progress=useRef(new Animated.Value(0)).current;
   useEffect(()=>{
     const target=selected?1:0;
     if(!motion){progress.setValue(target);return;}
-    const transition=Animated.timing(progress,{toValue:target,duration:180,
+    const transition=Animated.timing(progress,{toValue:target,duration:160,
       easing:Easing.bezier(.22,1.18,.36,1),useNativeDriver:true});
     transition.start();
     return ()=>transition.stop();
   },[selected,motion,progress]);
   const accent=categoryAccents[category.code]??palette['brand-primary'];
-  const tint=accent+(accent==='#FFB82E'?'33':'21');
-  const solidTint:Record<string,string>={standard:'#FFF8E6',tuk:'#FFF1EC',flex:'#E6F4F1',economy:'#E6F4F1',van:'#EEF2FF',xl:'#EEF2FF'};
+  const solidTint:Record<string,string>={standard:'#FFF8E6',tuk:'#E6F4F1',flex:'#E0F2FE',economy:'#E0F2FE',van:'#EEF2FF',xl:'#EEF2FF'};
   const cardBg=selected?(solidTint[category.code]??'#FFF8E6'):palette['bg-surface'];
-  return <Animated.View style={{width:single||width/fontScale<340?'100%':'48.5%',transform:[
-    {translateY:Animated.multiply(progress,-2)},
-    {scale:progress.interpolate({inputRange:[0,1],outputRange:[1,1.015]})}]}}>
+  const hasTier=(category.firstKmMinor??0)>0||(category.extraKmMinor??0)>0;
+  const rateHint=hasTier
+    ?`1st ${category.firstKmIncluded??1}km ${fare(category.firstKmMinor??0)} · ${fare(category.extraKmMinor??0)}/km`
+    :`${category.seats} ${t('vehicleSeats')}`;
+  return <Animated.View style={{width:'100%',transform:[
+    {scale:progress.interpolate({inputRange:[0,1],outputRange:[1,1.01]})}]}}>
     <Pressable accessibilityRole="button" accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress}
-      style={({pressed})=>({paddingHorizontal:12,paddingVertical:11,gap:6,borderWidth:2,borderRadius:18,overflow:'hidden',
+      style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:11,borderWidth:2,borderRadius:18,
         borderColor:selected?accent:palette.border,backgroundColor:cardBg,
-        shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:selected?6:1},
-        shadowRadius:selected?8:2,shadowOpacity:selected?.12:.05,elevation:selected?2:1,opacity:pressed?.75:1})}>
-      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-        <View style={{width:32,height:32,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:tint}}>
-          <Icon name={categoryIcons[category.code]??'car'} color={accent} size={17}/>
+        shadowColor:palette['brand-primary'],shadowOffset:{width:0,height:selected?4:1},
+        shadowRadius:selected?6:2,shadowOpacity:selected?.12:.04,elevation:selected?2:1,opacity:pressed?.78:1})}>
+      <VehicleArt code={category.code} imageUrl={category.imageUrl} width={60} height={42}/>
+      <View style={{flex:1,minWidth:0,gap:2}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'}}>
+          <Text style={[styles.body,{fontSize:14,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{category.name}</Text>
+          {!!category.promoBadge&&<View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:99,backgroundColor:palette['brand-accent-soft'],borderWidth:1,borderColor:palette['brand-accent']}}>
+            <Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{category.promoBadge}</Text>
+          </View>}
         </View>
-        {selected&&<Icon name="check" size={18}/>}
+        <Text numberOfLines={1} style={[styles.muted,{fontSize:11}]}>{category.seats} {t('vehicleSeats')} · {rateHint}</Text>
       </View>
-      <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold'}]}>{category.name}</Text>
-      <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',columnGap:6}}>
-        <Text style={[styles.muted,{fontSize:12}]}>{category.seats} {t('vehicleSeats')}</Text>
+      <View style={{alignItems:'flex-end',gap:2}}>
+        {!!option.discountMinor&&option.originalFareMinor!=null&&<Text style={[styles.muted,{fontSize:11,textDecorationLine:'line-through'}]}>{fare(option.originalFareMinor)}</Text>}
         <Text style={[styles.heading,{fontSize:15,color:palette['brand-primary']}]}>{fare(option.fareMinor)}</Text>
+        {selected&&<Text style={{fontSize:10,fontFamily:'PlusJakartaSans_700Bold',color:accent}}>Selected ✓</Text>}
       </View>
     </Pressable>
   </Animated.View>;
@@ -255,6 +266,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
   const [guestName, setGuestName] = useState<string>();
   const [areaId, setAreaId] = useState<string>();
   const [categories,setCategories]=useState<Category[]>([]);
+  const [availablePromos,setAvailablePromos]=useState<AvailablePromo[]>([]);
   const [preferredCategory,setPreferredCategory]=useState<string>();
   const [chooseCategory,setChooseCategory]=useState(false);
   const [offers,setOffers]=useState<Quote[]>([]);
@@ -321,7 +333,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         }
       } else {
         const started = revision.current;
-        const [available, reservations, vehicleCategories, paymentConfig, walletData, pubCfg, cardsData, pkgsData] = await Promise.all([
+        const [available, reservations, vehicleCategories, paymentConfig, walletData, pubCfg, cardsData, pkgsData, promosData] = await Promise.all([
           request<Route[]>('routes', undefined, signal),
           request<Reservation[]>('schedules', undefined, signal).catch(()=>null),
           request<Category[]>('categories',undefined,signal).catch(()=>null),
@@ -330,6 +342,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           request<{announcementBanner?:string}>('config/public',undefined,signal).catch(()=>null),
           request<SavedCard[]>('cards',undefined,signal).catch(()=>null),
           request<{id:string;code:string;name:string;kind:string;hours:number;includedKm:number;extraKmMinor:number;baseFareMinor:number;description:string}[]>('packages',undefined,signal).catch(()=>null),
+          request<AvailablePromo[]>('promotions/available',undefined,signal).catch(()=>null),
         ]);
         if (!signal.aborted && !ride.current && !pending.current) {
           if (active.trip&&!additional.current) apply(active.trip);
@@ -339,6 +352,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
           if (pubCfg) setAnnouncementBanner(pubCfg.announcementBanner ?? '');
           if (cardsData) setSavedCards(cardsData);
           if (pkgsData) setPackages(pkgsData);
+          if (promosData) setAvailablePromos(promosData);
           if(vehicleCategories)setCategories(vehicleCategories);
           if(paymentConfig)setPaymentCfg(paymentConfig);
         }
@@ -633,7 +647,25 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
         </Pressable>
       </View>}
       {!later&&vehiclePicker}
-      {!later&&<Text style={styles.muted}>{t('cashAtDropoff')}</Text>}
+      {!later&&availablePromos.length>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:2}}>
+        {availablePromos.filter(p=>!p.categoryCode||p.categoryCode===quote.categoryCode).map(p=>{
+          const applied=quote.promotionCode===p.code;
+          const label=p.fixedMinor>0?`${p.code} · ${fare(p.fixedMinor)} off`:`${p.code} · ${p.percent}% off`;
+          return <Pressable key={p.code} accessibilityRole="button" disabled={busy||stale}
+            onPress={()=>void action(async()=>{
+              const nextCode=applied?null:p.code;
+              const res=await request<Partial<Quote>>('promotions/preview',{quoteId:quote.id,code:nextCode});
+              applyDiscount({...quote,...res});
+              setPromo(nextCode??'');
+            })}
+            style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:11,paddingVertical:6,borderRadius:99,
+              borderWidth:1.5,borderColor:applied?palette['brand-primary']:palette['brand-accent'],
+              backgroundColor:applied?'#E4F3EB':palette['brand-accent-soft']}}>
+            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}}>{applied?'✓ ':''}{label}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>}
+      {!later&&<Text style={styles.muted}>{quote.discountMinor?`${t('discount')} ${fare(quote.discountMinor)} applied (${quote.promotionCode})`:t('cashAtDropoff')}</Text>}
       {!later&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
         <View style={{flexGrow:1,flexBasis:105}}><Button secondary icon="receipt" label={t('fareDetails')} onPress={()=>setBookingPanel('fare')}/></View>
         <View style={{flexGrow:1,flexBasis:105}}><Button secondary icon="settings" label={t('bookingOptions')} onPress={()=>setBookingPanel('options')}/></View>
@@ -682,7 +714,7 @@ function Rider({selection,onSelectionHandled,rebook,onRebookHandled}:{selection?
                   <SavedCards cards={savedCards} onChange={setSavedCards} mode="rider" onCardAdded={()=>{setPaymentMethod('card');}}/>
                 </View>
               </>:bookingPanel==='fare'?<>
-                {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(3)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {fare(quote.baseMinor!)} base + {fare(quote.perKmMinor!)} per km</Text>}
+                {quote.meters != null && <Text style={styles.muted}>{(quote.meters/1000).toFixed(2)} km {quote.distanceSource==="road"?"by road":"straight-line"} · {quote.pricingMode==='tiered'?`1st ${quote.firstKmIncluded??1} km ${fare(quote.baseMinor!)} + ${fare(quote.perKmMinor!)}/extra km`:`${fare(quote.baseMinor!)} base + ${fare(quote.perKmMinor!)} per km`}</Text>}
                 {quote.durationSeconds!=null && <Text style={styles.muted}>{t('travelTime')} · {Math.ceil(quote.durationSeconds/60)} {t('minuteUnit')}</Text>}
                 {!!quote.stops?.length && <Text style={styles.body}>{quote.stops.length} intermediate stop(s)</Text>}
                 <Text style={styles.body}>{fare(quote.fareMinor)} · {t('cashAtDropoff')}</Text>
