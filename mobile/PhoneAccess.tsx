@@ -1,8 +1,9 @@
+import {localized as screenText} from './Language';
 import {sendEmailCode} from './emailAccess';
 import {useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,Text,TextInput,View} from 'react-native';
 import {auth} from './client';
-import {Reveal} from './Design';
+import {Icon,Reveal} from './Design';
 import {palette} from './HeritageAssets';
 import {useLanguage,type Message} from './Language';
 import {Button,styles} from './Ui';
@@ -44,7 +45,7 @@ export function PhoneAccess({
   onUsePasskey?:()=>void;
   onSwitchToRegister?:()=>void;
 }){
-  const {t}=useLanguage();
+  const {t,language}=useLanguage();
   const [smsAvailable,setSmsAvailable]=useState(false);
   const [useSms,setUseSms]=useState(false);
   const [smsError,setSmsError]=useState('');
@@ -109,12 +110,12 @@ export function PhoneAccess({
         if(!manual&&otp===lastAutoPasted.current)return;
         lastAutoPasted.current=otp;
         setCode(otp);
-        setClipNotice(manual?'Code pasted':'Code auto-pasted from clipboard');
+        setClipNotice(manual?screenText('uiCodePasted'):screenText('uiCodeAutoPastedFromClipboard'));
       }else if(manual){
         setClipNotice('No 6-digit code found in clipboard');
       }
     }catch{
-      if(manual)setClipNotice('Clipboard unavailable');
+      if(manual)setClipNotice(screenText('uiClipboardUnavailable'));
     }
   }
 
@@ -138,7 +139,7 @@ export function PhoneAccess({
           body:JSON.stringify({phone:destination,role,...(name.trim().length>=2?{name:name.trim()}:{})}),
         });
         const body=await res.json().catch(()=>({})) as {message?:string};
-        if(!res.ok){setSmsError(body.message||'Could not send SMS code.');return;}
+        if(!res.ok){setSmsError(language==='en'&&body.message||screenText('uiCouldNotSendSmsCode'));return;}
         setPhone(destination);setCode('');setShowProfile(false);setSeconds(60);setUntil(Date.now()+60000);
         return;
       }
@@ -171,10 +172,10 @@ export function PhoneAccess({
           body:JSON.stringify({phone,code,role,...(name.trim().length>=2?{name:name.trim()}:{})}),
         });
         const body=await res.json().catch(()=>({})) as {tokenHash?:string;message?:string};
-        if(!res.ok||!body.tokenHash){setSmsError(body.message||'Incorrect SMS code.');return;}
+        if(!res.ok||!body.tokenHash){setSmsError(language==='en'&&body.message||screenText('uiIncorrectSmsCode'));return;}
         const {error:otpErr}=await auth.auth.verifyOtp({token_hash:body.tokenHash,type:'magiclink'});
-        if(otpErr)setSmsError(otpErr.message||'Could not sign in with SMS code.');
-      }catch{setSmsError('Could not verify SMS code. Try again.');}
+        if(otpErr)setSmsError(language==='en'&&otpErr.message||screenText('uiCouldNotSignInWithSmsCode'));
+      }catch{setSmsError(screenText('uiCouldNotVerifySmsCodeTryAgain'));}
       finally{pending.current=false;setSending(false);}
       return;
     }
@@ -190,12 +191,17 @@ export function PhoneAccess({
   }
 
   return <Reveal duration={230}><View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>{t(emailRegistration?'completeRegistration':recover?'signIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
-    {smsAvailable&&!changeNumber&&!phone&&<View style={{flexDirection:'row',gap:6,padding:4,borderRadius:14,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:11}}>
+      <View style={{width:40,height:40,borderRadius:14,backgroundColor:palette['brand-primary'],alignItems:'center',justifyContent:'center'}}>
+        <Icon name="shield" size={20} color="#FBF8F3"/>
+      </View>
+      <Text accessibilityRole="header" style={[styles.heading,{flex:1}]}>{t(emailRegistration?'completeRegistration':recover?'signIn':changeNumber?'changeMobile':register?'phoneRegister':'phoneSignIn')}</Text>
+    </View>
+    {smsAvailable&&!changeNumber&&!phone&&<View style={{flexDirection:'row',gap:5,padding:4,borderRadius:999,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
       {([['email','Email'],['sms','+94 SMS']] as const).map(([m,lbl])=>{
         const sel=(m==='sms')===useSms;
         return <Pressable key={m} accessibilityRole="tab" accessibilityState={{selected:sel}} onPress={()=>{setUseSms(m==='sms');setSmsError('');setSendErrorKey(undefined);}}
-          style={{flex:1,minHeight:36,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:sel?palette['brand-primary']:'transparent'}}>
+          style={{flex:1,minHeight:38,borderRadius:999,alignItems:'center',justifyContent:'center',backgroundColor:sel?palette['brand-primary']:'transparent'}}>
           <Text style={{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:sel?'white':palette['ink-secondary']}}>{lbl}</Text>
         </Pressable>;
       })}
@@ -232,7 +238,7 @@ export function PhoneAccess({
         <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
           <Pressable accessibilityRole="button" disabled={disabled} onPress={()=>void pasteFromClipboard(true)}
             style={({pressed})=>({paddingHorizontal:11,paddingVertical:6,borderRadius:99,backgroundColor:'#E4F3EB',borderWidth:1,borderColor:'#A7F3D0',opacity:pressed||disabled?0.65:1})}>
-            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>Paste code</Text>
+            <Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color:'#047857'}}>{screenText('uiPasteCode')}</Text>
           </Pressable>
           {code.length>0&&<Pressable accessibilityRole="button" disabled={disabled} onPress={()=>{setCode('');setClipNotice('');codeInputRef.current?.focus();}} hitSlop={8}>
             <Text style={[styles.authLink,{fontSize:13}]}>{t('clearCode')}</Text>
@@ -266,7 +272,7 @@ export function PhoneAccess({
       {sendErrorKey==='emailAccountNotFound'&&onSwitchToRegister&&<Button secondary label={t('completeRegistration')} disabled={disabled} onPress={onSwitchToRegister}/>}
       {recover&&(onUsePassword||onUsePasskey)&&<View style={{flexDirection:'row',alignItems:'center',gap:10,marginVertical:2}}>
         <View style={{flex:1,height:1,backgroundColor:palette.border}}/>
-        <Text style={[styles.muted,{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',textTransform:'uppercase',letterSpacing:0.8}]}>or</Text>
+        <Text style={[styles.muted,{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',textTransform:'uppercase',letterSpacing:0.8}]}>{screenText('uiOr')}</Text>
         <View style={{flex:1,height:1,backgroundColor:palette.border}}/>
       </View>}
       {recover&&onUsePassword&&<Button secondary icon="lock" disabled={disabled} label={t('usePasswordInstead')} onPress={onUsePassword}/>}

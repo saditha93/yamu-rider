@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {enrollPasskey,supportsPasskeys} from './passkeys';
 import {PhoneAccess} from './PhoneAccess';
 import {Safety} from './Safety';
@@ -22,7 +23,7 @@ import {palette} from './HeritageAssets';
 import {Button,colors,styles} from './Ui';
 
 export type PlaceSelection={routeId:string;point:Point;key:'pickup'|'dropoff';label?:string};
-export type RebookDraft={pickup:Point;dropoff:Point;stops:Point[];pickupLabel?:string;dropoffLabel?:string};
+export type RebookDraft={routeId?:string;packageId?:string;pickup:Point;dropoff:Point;stops:Point[];pickupLabel?:string;dropoffLabel?:string};
 function PlacesTab({choose}:{choose:(selection:PlaceSelection)=>void}){
   const {t}=useLanguage();
   const [areas,setAreas]=useState<{id:string;pickup:string;center?:unknown}[]>();
@@ -95,6 +96,9 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
     return () => subscription.remove();
   }, []);
   useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [authMode, tourStep]);
+  useEffect(() => {
     if (access !== 'login') {
       setAuthMode('code');
       setEmail('');
@@ -122,14 +126,14 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
             <View style={[styles.authBrand,{flex:1,minWidth:0}]}>
               <BrandEmblem size={30}/>
               <View style={{flexShrink:1}}>
-                <Text numberOfLines={1} style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text>
-                <Text numberOfLines={1} style={{fontSize:11,color:'rgba(255,255,255,0.78)',fontFamily:'PlusJakartaSans_500Medium'}}>{role==='driver'?'Drive & earn across Sri Lanka':'Your Sri Lanka ride companion'}</Text>
+                <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.authBrandText}>{role==='driver'?'Yamu Driver':'Yamu'}</Text>
+                <Text style={{fontSize:11,lineHeight:17,color:'rgba(255,255,255,0.78)',fontFamily:'PlusJakartaSans_500Medium'}}>{role==='driver'?screenText('uiDriveEarnAcrossSriLanka'):screenText('uiYourSriLankaRideCompanion')}</Text>
               </View>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={t(tourStep===undefined?'howItWorks':'signIn')}
-              onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={[styles.authTour,tourStep!==undefined&&{minWidth:44,justifyContent:'center'}]}>
+              onPress={()=>setTourStep(tourStep===undefined?0:undefined)} style={[styles.authTour,{maxWidth:'42%'},tourStep!==undefined&&{minWidth:44,justifyContent:'center'}]}>
               <Icon name={tourStep===undefined?'route':'x'} size={tourStep===undefined?15:20} color="white"/>
-              {tourStep===undefined&&<Text numberOfLines={1} style={styles.authTourText}>{t('howItWorks')}</Text>}
+              {tourStep===undefined&&<Text style={[styles.authTourText,{flexShrink:1,textAlign:'center'}]}>{t('howItWorks')}</Text>}
             </Pressable>
           </View>
           {tourStep===undefined&&<View style={[styles.authSegment,{flexDirection:'row',flexWrap:'wrap',gap:4}]} accessibilityRole="tablist">
@@ -142,10 +146,10 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
             })}
           </View>}
         </View>
-      : <View style={styles.header}><BrandEmblem/><Text style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{padding:13,backgroundColor:'#ffffff18',borderRadius:14}}><Icon name="user" color="white"/></Pressable>}</View>}
-    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-      {!auth ? <Text style={styles.body}>Set up the API and sign-in environment for this build.</Text> : access === 'checking' || access === 'clearing' ?
-        <YamuLoader label={access === 'checking' ? 'Checking your session…' : 'Signing out…'}/>
+      : <View style={styles.header}><BrandEmblem size={36}/><Text numberOfLines={1} style={styles.brand}>{role === 'driver' ? 'Yamu Driver' : 'Yamu'}</Text>{access==='ready'&&<Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={()=>setAccount(true)} style={{width:42,height:42,backgroundColor:'rgba(255,255,255,0.16)',borderRadius:14,alignItems:'center',justifyContent:'center'}}><Icon name="user" size={20} color="white"/></Pressable>}</View>}
+    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+      {!auth ? <Text style={styles.body}>{screenText('uiSetUpTheApiAndSignIn')}</Text> : access === 'checking' || access === 'clearing' ?
+        <YamuLoader label={access === 'checking' ? screenText('uiCheckingYourSession') : screenText('uiSigningOut')}/>
       : access === 'login' && tourStep!==undefined ? <>
         <HeritageHero key={tourStep} icon={tour[tourStep].icon} title={t(role==='rider'?'riderWelcome':'driverWelcome')} ><OnboardingArt step={tourStep}/><View style={{flexDirection:'row',justifyContent:'center',gap:7}}>
           {tour.map(({title},index)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={t(title)} accessibilityState={{selected:index===tourStep}} onPress={()=>setTourStep(index)} hitSlop={10} style={{width:index===tourStep?26:8,height:8,borderRadius:99,backgroundColor:index===tourStep?colors.amber:'rgba(255,255,255,0.32)'}}/>)}
@@ -156,24 +160,24 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
         {tourStep<tour.length-1&&<Button secondary label={t('signIn')} onPress={()=>setTourStep(undefined)}/>}
         {languagePicker}
       </> : access === 'locked' ? <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.title}>Welcome back</Text>
-        <Text style={styles.body}>{label ? 'Unlock to continue your ride.' : 'Biometrics unavailable. Sign in with your password to reset unlock.'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{screenText('uiWelcomeBack')}</Text>
+        <Text style={styles.body}>{label ? screenText('uiUnlockToContinueYourRide') : screenText('uiBiometricsUnavailableSignInWithYourPassword')}</Text>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         {label && <Button disabled={busy} label={'Unlock with ' + label} onPress={() => void biometric('unlock')} />}
-        <Button secondary disabled={busy} label="Use password instead" onPress={usePassword} />
+        <Button secondary disabled={busy} label={screenText('uiUsePasswordInstead')} onPress={usePassword} />
       </View> : access === 'offer' ? <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>Use {label} next time?</Text>
         <Text style={styles.body}>Unlock on this phone after restarting or after a minute away. Anyone enrolled on this phone can unlock your account.</Text>
         {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
         <Button disabled={busy} label={'Enable ' + label} onPress={() => void biometric('enable')} />
-        <Button secondary disabled={busy} label="Not now" onPress={() => void biometric('skip')} />
+        <Button secondary disabled={busy} label={screenText('uiNotNow')} onPress={() => void biometric('skip')} />
       </View> : access === 'clearFailed' ? <View style={styles.card}>
-        <Text accessibilityRole="alert" style={styles.error}>Could not confirm sign-out. Try again before sharing this device.</Text>
-        <Button label="Retry sign-out" onPress={() => void signOut()} />
+        <Text accessibilityRole="alert" style={styles.error}>{screenText('uiCouldNotConfirmSignOutTryAgain')}</Text>
+        <Button label={screenText('uiRetrySignOut')} onPress={() => void signOut()} />
       </View> : access === 'retry' ? <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.heading}>Reconnecting…</Text>
-        <Text style={styles.body}>We’ll check your session again automatically. Check your connection or retry now.</Text>
-        <Button label="Retry now" onPress={() => void restore()} />
+        <Text accessibilityRole="header" style={styles.heading}>{screenText('uiReconnecting')}</Text>
+        <Text style={styles.body}>{screenText('uiWeLlCheckYourSessionAgainAutomatically')}</Text>
+        <Button label={screenText('uiRetryNow')} onPress={() => void restore()} />
         <Button secondary label={t('signOut')} onPress={() => void signOut()} />
       </View> : access === 'ready' ? <>
         <View style={{display:!section&&!account?'flex':'none',gap:14}}>{children}</View>
@@ -226,8 +230,8 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
         {languagePicker}
       </View>}
     </ScrollView>
-    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopWidth:1,borderColor:palette.border}}>
-      <View style={{flexDirection:'row',paddingHorizontal:8,paddingVertical:6}}>
+    {access==='ready'&&<SafeAreaView edges={['bottom']} style={{backgroundColor:palette['bg-surface'],borderTopWidth:1,borderColor:'rgba(15,61,62,0.09)',shadowColor:'#0B3F36',shadowOffset:{width:0,height:-4},shadowOpacity:0.06,shadowRadius:12,elevation:8}}>
+      <View style={{flexDirection:'row',paddingHorizontal:10,paddingVertical:7,gap:6,width:'100%',maxWidth:520,alignSelf:'center'}}>
         {([['home','ride','navigation'], ['rides','activity','receipt'], ['places','places','mapPin'], ['account','account','user']] as const).map(([item,label,icon])=>{
           const selected=item==='home'&&!section&&!account||item===section||item==='account'&&account;
           const color=selected?palette['brand-primary']:palette['ink-secondary'];
@@ -235,8 +239,8 @@ export function Shell({ role, children, onChoosePlace, onRebook }: { role: 'ride
             setAccount(item==='account');
             setSection(item==='home'||item==='account'?undefined:item);
             scroll.current?.scrollTo({y:0,animated:false});
-          }} style={{flex:1,minHeight:48,borderRadius:12,backgroundColor:selected?palette['brand-accent-soft']:palette['bg-surface'],transform:[{translateY:selected?-1:0}],alignItems:'center',justifyContent:'center',padding:5,gap:3}}>
-            <Icon name={icon} size={18} color={color}/><Text style={{fontSize:12,fontFamily:'PlusJakartaSans_700Bold',color,textAlign:'center'}}>{t(label)}</Text>
+          }} style={{flex:1,minHeight:50,borderRadius:18,backgroundColor:selected?palette['brand-accent-soft']:'transparent',transform:[{translateY:selected?-1:0}],alignItems:'center',justifyContent:'center',paddingHorizontal:4,paddingVertical:5,gap:3}}>
+            <Icon name={icon} size={19} color={color}/><Text numberOfLines={1} style={{fontSize:11,fontFamily:'PlusJakartaSans_700Bold',color,textAlign:'center'}}>{t(label)}</Text>
           </Pressable>;
         })}
       </View>

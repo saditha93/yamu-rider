@@ -8,39 +8,39 @@ import {auth,fare,type Trip} from './client';
 export const colors = { ink: palette.ink, teal: palette['brand-primary'], amber: palette['brand-accent'], paper: palette['bg-canvas'], muted: palette['ink-secondary'] };
 export const styles = StyleSheet.create({
   canvas: { backgroundColor: colors.paper, flex: 1 },
-  header: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brand: { color: 'white', fontSize: 21, fontFamily: 'Fraunces_800ExtraBold', flex: 1 },
-  authHeader: { paddingHorizontal:16,paddingTop:12,paddingBottom:15,borderBottomLeftRadius:24,borderBottomRightRadius:24,overflow:'hidden',gap:10,shadowColor:'#0B3F36',shadowOffset:{width:0,height:6},shadowOpacity:0.18,shadowRadius:14,elevation:6 },
-  authHeaderRow: { flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8 },
-  authTour: { minHeight:44,flexDirection:'row',gap:6,alignItems:'center',paddingHorizontal:9,borderRadius:13,backgroundColor:'rgba(255,255,255,0.14)' },
+  header: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 12, backgroundColor: colors.teal, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  brand: { color: 'white', fontSize: 21, fontFamily: 'Fraunces_800ExtraBold', flex: 1, letterSpacing: -0.4 },
+  authHeader: { paddingHorizontal:16,paddingTop:14,paddingBottom:18,borderBottomLeftRadius:28,borderBottomRightRadius:28,overflow:'hidden',gap:12,shadowColor:'#0B3F36',shadowOffset:{width:0,height:8},shadowOpacity:0.2,shadowRadius:18,elevation:7 },
+  authHeaderRow: { flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,width:'100%',maxWidth:520,alignSelf:'center' },
+  authTour: { minHeight:40,flexDirection:'row',gap:6,alignItems:'center',paddingHorizontal:13,borderRadius:999,backgroundColor:'rgba(255,255,255,0.16)' },
   authTourText: { color:'white',fontFamily:'PlusJakartaSans_700Bold',fontSize:12 },
-  authBrand: { flexDirection:'row',alignItems:'center',gap:6 },
-  authBrandText: { color:'white',fontFamily:'Fraunces_700Bold',fontSize:16 },
-  authSegment: { padding:4,borderWidth:1,borderColor:'rgba(255,255,255,0.14)',borderRadius:14,backgroundColor:'rgba(0,0,0,0.22)' },
+  authBrand: { flexDirection:'row',alignItems:'center',gap:9 },
+  authBrandText: { color:'white',fontFamily:'Fraunces_700Bold',fontSize:17 },
+  authSegment: { padding:4,borderWidth:1,borderColor:'rgba(255,255,255,0.16)',borderRadius:999,backgroundColor:'rgba(0,0,0,0.22)',width:'100%',maxWidth:520,alignSelf:'center' },
   authLink: {color:colors.teal,fontFamily:'PlusJakartaSans_700Bold',fontSize:14,textAlign:'center'},
-  authSegmentLabel: { textAlign:'center',padding:8,borderRadius:10,backgroundColor:colors.amber,color:colors.ink,fontFamily:'PlusJakartaSans_700Bold' },
-  page: { padding: 18, gap: 14, paddingBottom: 28 },
-  card: { padding: 17, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: 'white', gap: 12, shadowColor: '#0B3F36', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.09, shadowRadius: 14, elevation: 4 },
-  title: { fontSize: 31, lineHeight: 37, fontFamily: 'Fraunces_800ExtraBold', color: colors.ink, letterSpacing: -1.4 },
-  heading: { fontSize: 20, fontFamily: 'Fraunces_700Bold', color: colors.ink },
-  body: { fontSize: 16, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink },
-  muted: { fontSize: 15, fontFamily: 'PlusJakartaSans_400Regular', color: colors.muted },
-  error: { fontSize: 15, fontFamily: 'PlusJakartaSans_500Medium', color: palette.danger },
-  input: { minHeight: 56, borderWidth: 1, borderColor: palette['border-strong'], paddingHorizontal: 14, borderRadius: 11, fontSize: 16, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink, backgroundColor: 'white' },
+  authSegmentLabel: { textAlign:'center',paddingVertical:9,paddingHorizontal:10,borderRadius:999,backgroundColor:colors.amber,color:colors.ink,fontFamily:'PlusJakartaSans_700Bold',fontSize:13.5,overflow:'hidden' },
+  page: { paddingHorizontal: 16, paddingTop: 16, gap: 14, paddingBottom: 34, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  card: { padding: 18, borderWidth: 1, borderColor: 'rgba(15,61,62,0.09)', borderRadius: 24, backgroundColor: 'white', gap: 12, shadowColor: '#0B3F36', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 18, elevation: 4 },
+  title: { fontSize: 28, lineHeight: 34, fontFamily: 'Fraunces_800ExtraBold', color: colors.ink, letterSpacing: -0.9 },
+  heading: { fontSize: 19, lineHeight: 25, fontFamily: 'Fraunces_700Bold', color: colors.ink },
+  body: { fontSize: 15, lineHeight: 22, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink },
+  muted: { fontSize: 13.5, lineHeight: 19, fontFamily: 'PlusJakartaSans_400Regular', color: colors.muted },
+  error: { fontSize: 14, lineHeight: 20, fontFamily: 'PlusJakartaSans_500Medium', color: palette.danger },
+  input: { minHeight: 52, borderWidth: 1.5, borderColor: palette['border-strong'], paddingHorizontal: 15, borderRadius: 16, fontSize: 15, fontFamily: 'PlusJakartaSans_400Regular', color: colors.ink, backgroundColor: '#FDFBF7' },
   passwordRow: { position: 'relative' },
   passwordInput: { paddingRight: 54 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 18, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:10, shadowColor: '#D97706', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.24, shadowRadius: 12, elevation: 4 },
-  secondary: { backgroundColor: '#F2EDE1', shadowColor: '#0B3F36', shadowOpacity: 0.06, elevation: 1 },
+  button: { width: '100%', minHeight: 52, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999, backgroundColor: colors.amber, justifyContent: 'center', alignItems: 'center', flexDirection:'row',gap:8, shadowColor: '#D97706', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.24, shadowRadius: 12, elevation: 4 },
+  secondary: { backgroundColor: '#F2EDE1', shadowColor: '#0B3F36', shadowOpacity: 0.05, elevation: 1 },
   disabled: { opacity: .5 },
-  buttonText: { fontFamily: 'PlusJakartaSans_700Bold', color: colors.ink, fontSize: 15, textAlign:'center',flexShrink:1 },
+  buttonText: { fontFamily: 'PlusJakartaSans_700Bold', color: colors.ink, fontSize: 14.5, textAlign:'center',flexShrink:1 },
   pin: { letterSpacing: 5, color: colors.teal, fontSize: 32, fontFamily: 'JetBrainsMono_700Bold' },
 });
 
 export function Button({ label, onPress, disabled, secondary, icon }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean; icon?:IconName }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled}} disabled={disabled}
-    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {transform:[{scale:.96}],opacity:.9}]} onPress={onPress}>
-    {icon&&<Icon name={icon} size={26}/>}<Text style={styles.buttonText}>{label}</Text>
+    style={({pressed})=>[styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && {transform:[{scale:.97}],opacity:.9}]} onPress={onPress}>
+    {icon&&<Icon name={icon} size={20}/>}<Text numberOfLines={1} ellipsizeMode="tail" style={styles.buttonText}>{label}</Text>
   </Pressable>;
 }
 
@@ -61,7 +61,7 @@ export function CashReceipt({ trip }: { trip: Trip }) {
 }
 
 const receiptStyles = StyleSheet.create({
-  panel: { padding: 14, gap: 6, borderRadius: 12, backgroundColor: '#e7f4ed' },
+  panel: { padding: 15, gap: 6, borderRadius: 18, backgroundColor: '#E7F4ED', borderWidth: 1, borderColor: '#BCE0C9' },
 });
 
 
