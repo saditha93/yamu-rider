@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {useEffect,useState} from 'react';
 import {Text,TextInput,View} from 'react-native';
 import {palette} from './HeritageAssets';
@@ -72,8 +73,8 @@ export function MobileProfile(){
       <Button secondary icon="lock" label={t(editingEmail?'back':'changeEmail')} disabled={busy} onPress={()=>setEditingEmail(v=>!v)}/>
       {editingEmail&&<EmailChange current={email} done={()=>{setEditingEmail(false);setAttempt(v=>v+1);}}/>}
       <View style={{gap:8,padding:12,borderRadius:16,backgroundColor:palette['bg-surface-2'],borderWidth:1,borderColor:palette.border}}>
-        <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>Payment Cards</Text>
-        <Text style={[styles.muted,{fontSize:12}]}>Save a Visa or Mastercard for quick card payments.</Text>
+        <Text style={[styles.body,{fontSize:13,fontFamily:'PlusJakartaSans_700Bold',color:palette['brand-primary']}]}>{screenText('uiPaymentCards')}</Text>
+        <Text style={[styles.muted,{fontSize:12}]}>{screenText('uiSaveAVisaOrMastercardForQuick')}</Text>
         <SavedCards cards={cards} onChange={setCards} mode="rider"/>
       </View>
     </>}

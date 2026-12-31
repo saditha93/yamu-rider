@@ -1,5 +1,6 @@
+import {localized as screenText} from './Language';
 import {useLanguage} from './Language';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { AppState, Linking, Platform, Pressable, Text, Vibration } from 'react-native';
 import * as N from 'expo-notifications';
 import * as Store from 'expo-secure-store';
@@ -10,7 +11,7 @@ const key='yamu.push.v1';
 export async function setupRiderAlertChannel() {
   if (Platform.OS !== 'android') return;
   await N.setNotificationChannelAsync('rides', {
-    name: 'Ride alerts',
+    name: screenText('uiRideAlerts'),
     importance: N.AndroidImportance.MAX,
     enableVibrate: true,
     vibrationPattern: [0, 250, 150, 250],
@@ -61,12 +62,17 @@ export async function disconnectPush() {
 }
 
 type State='off'|'on'|'busy'|'denied'|'error';
-export function RideAlerts({role}:{role:'driver'|'rider'}) {
+export function useRideAlerts(role:'driver'|'rider',ready:boolean) {
   const {language,t}=useLanguage();
   const [state,setState]=useState<State>('off');
   const [revision,refresh]=useState(0);
+  const optInRequested=useRef(false);
   useEffect(()=>{
-    if (!configured) return;
+    if (!configured || !ready) {
+      optInRequested.current=false;
+      setState('off');
+      return;
+    }
     let active=true;
     const start=generation;
     function sync(optIn=false,rotated?:string) {
@@ -80,7 +86,10 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
           await N.dismissAllNotificationsAsync();
           await N.unregisterForNotificationsAsync();
         }
-        if (!optIn && old?.account!==id) return;
+        if (!optIn && old?.account!==id) {
+          if (active) setState('off');
+          return;
+        }
         if (rotated && old?.token===rotated) return;
         await setupRiderAlertChannel();
         const permission=await (optIn ? N.requestPermissionsAsync() : N.getPermissionsAsync());
@@ -96,18 +105,19 @@ export function RideAlerts({role}:{role:'driver'|'rider'}) {
         if (active) setState('on');
       }).catch(()=>{if(active)setState('error');});
     }
-    sync(revision>0);
+    sync(optInRequested.current);
+    optInRequested.current=false;
     const sub=N.addPushTokenListener(t=>{if(t.type==='android')sync(false,t.data);});
     const app=AppState.addEventListener('change',s=>{if(s==='active')sync();});
     return ()=>{active=false;sub.remove();app.remove();};
-  },[role,revision,language]);
+  },[role,revision,language,ready]);
   if (!configured) return null;
   return <Pressable accessibilityRole="button" disabled={state==='busy'} style={{paddingVertical:14}}
     onPress={()=>{
       if (state==='denied') { void Linking.openSettings().then(()=>setState('off')).catch(()=>setState('error')); return; }
       setState('busy');
-      if (state==='on') void disconnectPush().then(()=>{refresh(0);setState('off');});
-      else refresh(n=>n+1);
+      if (state==='on') void disconnectPush().then(()=>{refresh(n=>n+1);setState('off');});
+      else { optInRequested.current=true;refresh(n=>n+1); }
     }}>
     <Text style={{color:'#104b41',fontWeight:'600',textAlign:'center'}}>
       {{off:t('enableAlerts'),on:t('disableAlerts'),busy:t('updatingAlerts'),

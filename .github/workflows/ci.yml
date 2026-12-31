@@ -8,7 +8,7 @@ on:
 
 jobs:
   typecheck-and-unit:
-    name: TypeScript & Session Unit Tests
+    name: TypeScript & Mobile Regression Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +23,6 @@ jobs:
       - name: TypeScript check
         working-directory: mobile
         run: npx tsc --noEmit
-      - name: Session recovery unit tests
+      - name: Mobile regression tests
         working-directory: mobile
-        run: node --test session.test.mjs
+        run: node --test *.test.mjs

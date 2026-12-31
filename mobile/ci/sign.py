@@ -8,8 +8,7 @@ import subprocess
 import tempfile
 import zipfile
 
-package = 'taxi.yamu.rider.staging'
-certificate = '6ce859b8b8e71925a1ba870c0f6681b06e78187c006e7e65bdaafe228bd829ce'
+from identity import package, certificate
 tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0'
 unsigned = Path('android/app/build/outputs/apk/release/app-release-unsigned.apk')
 output = Path('dist/staging')

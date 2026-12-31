@@ -10,6 +10,17 @@ if (application.api && process.env.EXPO_PUBLIC_API_URL !== application.api) {
   throw new Error('Yamu app variant and API URL must match.');
 }
 
+if (application.api) {
+  const stagingAuth = require('./eas.json').build.staging.env.EXPO_PUBLIC_SUPABASE_URL;
+  const auth = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  let origin;
+  try { origin = new URL(auth); } catch { throw new Error('Missing or invalid Auth URL.'); }
+  if (origin.protocol !== 'https:' || origin.origin !== auth ||
+      (variant === 'staging' ? auth !== stagingAuth : origin.hostname === new URL(stagingAuth).hostname)) {
+    throw new Error('Yamu app variant and Auth URL must match.');
+  }
+}
+
 const push = process.env.EXPO_PUBLIC_ANDROID_PUSH === '1';
 if (push && variant !== 'staging') throw Error('Only staging push is configured.');
 if (push) {
@@ -35,7 +46,7 @@ module.exports = {
   orientation: 'portrait',
   icon: './logo.png',
   scheme: application.id,
-  android: { package: application.id, adaptiveIcon: { foregroundImage: './logo-adaptive.png', backgroundColor: '#0A3A31' }, ...(push ? {googleServicesFile:'./google-services.json'} : {}) },
+  android: { allowBackup: false, package: application.id, adaptiveIcon: { foregroundImage: './logo-adaptive.png', backgroundColor: '#0A3A31' }, ...(push ? {googleServicesFile:'./google-services.json'} : {}) },
   ios: { bundleIdentifier: application.id },
   owner: 'lotuspath',
   extra: { environment: variant, eas: { projectId: '9c66c8b9-3b44-4c83-a864-298151fad93c' } },

@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {useLanguage} from './Language';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {AccessibilityInfo,Animated,AppState,Easing,Pressable,Text,View} from 'react-native';
@@ -203,7 +204,7 @@ export function MapLoading(){
   </View>;
 }
 
-export function YamuLoader({label='Loading…',compact=false}:{label?:string;compact?:boolean}){
+export function YamuLoader({label=screenText('uiLoading'),compact=false}:{label?:string;compact?:boolean}){
   const motion=useMotion();
   const spin=useRef(new Animated.Value(0)).current;
   const pulse=useRef(new Animated.Value(0)).current;

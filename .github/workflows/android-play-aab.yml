@@ -44,6 +44,10 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Validate mobile release
+        run: |
+          ./node_modules/.bin/tsc --noEmit
+          node --test *.test.mjs
       - name: Configure Android ride alerts
         env:
           FIREBASE_ANDROID: ${{ secrets.YAMU_STAGING_GOOGLE_SERVICES }}
@@ -76,7 +80,7 @@ jobs:
           python3 - <<'PY'
           import base64, json, os, shutil, subprocess, tempfile
           from pathlib import Path
-          cfg = json.loads(base64.b64decode(os.environ['YAMU_STAGING_SIGNING'], validate=True))
+          cfg = json.loads(base64.b64decode(os.environ.pop('YAMU_STAGING_SIGNING'), validate=True))
           out_dir = Path('dist/play')
           out_dir.mkdir(parents=True, exist_ok=True)
           aab = out_dir / 'yamu-rider-staging.aab'
@@ -87,10 +91,11 @@ jobs:
               ks.chmod(0o600)
               subprocess.run([
                   'jarsigner', '-sigalg', 'SHA256withRSA', '-digestalg', 'SHA-256',
-                  '-keystore', str(ks), '-storepass', cfg['keystorePassword'],
-                  '-keypass', cfg['keyPassword'], str(aab), cfg['keyAlias'],
-              ], check=True)
-          subprocess.run(['jarsigner', '-verify', str(aab)], check=True)
+                  '-keystore', str(ks), '-storepass:env', 'STORE_PASS',
+                  '-keypass:env', 'KEY_PASS', str(aab), cfg['keyAlias'],
+              ], check=True, env={**os.environ, 'STORE_PASS': cfg['keystorePassword'], 'KEY_PASS': cfg['keyPassword']})
+          from ci.identity import package, certificate
+          subprocess.run(['java', 'ci/VerifyBundle.java', str(aab), certificate, package], check=True)
           print('Signed AAB ready:', aab, aab.stat().st_size)
           PY
       - name: Upload signed AAB artifact

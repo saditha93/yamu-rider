@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import {useEffect,useState} from 'react';
 import {AppState,Text} from 'react-native';
 import {request} from './client';
@@ -25,6 +26,6 @@ export function TrafficEta({id,phase}:{id:string;phase:'assigned'|'in_progress'}
   },[id,phase]);
   const usable=eta?.phase===phase && Date.now()-Date.parse(eta.calculatedAt)<300000;
   return <Text style={styles.body}>{usable?
-    (phase==='assigned'?'Pickup ETA':'Destination ETA')+' · '+Math.max(1,Math.ceil(eta.seconds/60))+' min · Traffic-aware':
+    (phase==='assigned'?screenText('uiPickupEta'):screenText('uiDestinationEta'))+' · '+Math.max(1,Math.ceil(eta.seconds/60))+' min · Traffic-aware':
     'Traffic ETA unavailable · Waiting for a fresh route estimate'}</Text>;
 }

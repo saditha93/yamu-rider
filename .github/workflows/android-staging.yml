@@ -52,7 +52,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run typecheck
-          node --test session.test.mjs
+          node --test *.test.mjs
       - name: Configure Android ride alerts
         env:
           FIREBASE_ANDROID: ${{ secrets.YAMU_STAGING_GOOGLE_SERVICES }}

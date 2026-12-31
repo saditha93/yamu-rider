@@ -1,3 +1,4 @@
+import {localized as screenText} from './Language';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, Pressable, View } from 'react-native';
 import {Icon,locationLabel} from './Design';
@@ -33,7 +34,7 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
     setError('');
     request<List>('places/' + routeId, undefined, controller.signal)
       .then(value => { if (!controller.signal.aborted) setData(value); })
-      .catch(() => { if (!controller.signal.aborted) setError('Reopen places to retry. You can still use the map.'); })
+      .catch(() => { if (!controller.signal.aborted) setError(screenText('uiReopenPlacesToRetryYouCanStill')); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [open, routeId]);
@@ -50,7 +51,7 @@ export function Places({routeId, pickup, dropoff, disabled, choose, standalone=f
     try {
       setData(await request<List>('places/' + routeId,body));
       reset();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update places.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : screenText('uiCouldNotUpdatePlaces')); }
     finally { setBusy(false); }
   }
   const blocked = disabled || busy;

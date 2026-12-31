@@ -10,16 +10,16 @@ import {request} from './client';
 type Message={id:string;body:string;mine:boolean;sentAt:string};
 type Draft={id:string;message:string};
 
-export function TripChat({id}:{id:string}){
+export function TripChat({id,round}:{id:string;round:number}){
   const [open,setOpen]=useState(false);
   const {t}=useLanguage();
   return <>
     <Button secondary icon="chat" label={t(open?'closeRideChat':'rideChat')} onPress={()=>setOpen(value=>!value)}/>
-    {open&&<Modal visible animationType="none" onRequestClose={()=>setOpen(false)}><Conversation id={id} close={()=>setOpen(false)}/></Modal>}
+    {open&&<Modal visible animationType="none" onRequestClose={()=>setOpen(false)}><Conversation round={round} id={id} close={()=>setOpen(false)}/></Modal>}
   </>;
 }
 
-function Conversation({id,close}:{id:string;close:()=>void}){
+function Conversation({id,round,close}:{id:string;round:number;close:()=>void}){
   const {t}=useLanguage();
   const [messages,setMessages]=useState<Message[]>();
   const [draft,setDraft]=useState('');
@@ -48,7 +48,7 @@ function Conversation({id,close}:{id:string;close:()=>void}){
     ++generation.current;
     setBusy(true);setError(false);
     try{
-      setMessages(await request<Message[]>(path,pending.current));
+      setMessages(await request<Message[]>(path,{...pending.current,dispatchRound:round}));
       pending.current=undefined;
       setDraft('');
     }catch{setError(true);}

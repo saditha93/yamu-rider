@@ -58,11 +58,12 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
     const result = await response.json();
     if (!response.ok) {
       const message=typeof result.message==='string'?result.message:'';
-      const translated=response.status===429?localized('tooManyRequests'):result.code==='ROAD_LIMIT'?localized('roadLimit'):result.code==='ADDRESS_LIMIT'?localized('addressLimit'):
+      const translated=message==='Route exceeds package duration.'?localized('packageTooLong'):
+        message==='Package unavailable. Choose another package.'?localized('packageUnavailable'):response.status===429?localized('tooManyRequests'):result.code==='ROAD_LIMIT'?localized('roadLimit'):result.code==='ADDRESS_LIMIT'?localized('addressLimit'):
         message.startsWith('Road fare unavailable')?localized('roadError'):/\bPIN\b/i.test(message)?localized('invalidPin'):response.status===400?localized('badInput'):
         response.status===404?localized('notFound'):response.status===409?localized('refreshTrip'):
         response.status>=500?localized('connection'):localized('failed');
-      throw Object.assign(new Error(isEnglish()&&message?message:translated),{code:result.code});
+      throw Object.assign(new Error(isEnglish()&&message?message:translated),{code:result.code,status:response.status});
     }
     return result;
   } catch(error) {
@@ -75,6 +76,7 @@ export async function request<T>(path: string, body?: object, signal?: AbortSign
 }
 
 export type Trip = {
+  dispatchRound?:number;
   originalFareMinor?:number;discountMinor?:number;promotionCode?:string;
   guestName?: string;
   arrivedAt?:string;
@@ -83,7 +85,7 @@ export type Trip = {
   cancellationMinor?:number;
   categoryCode?:string;categoryName?:string;
   completedStops?: number;
-  mapDetails?: {encodedPolyline?:string; pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops?:{latitude:number;longitude:number}[]};
+  mapDetails?: {routeId?:string;packageId?:string;encodedPolyline?:string; pickup:{latitude:number;longitude:number};dropoff:{latitude:number;longitude:number};stops?:{latitude:number;longitude:number}[]};
   pickupAt?: string;
   searchUntil?: string; serverTime?: string; cancellationReason?: string;
   pickupIdentity?: { name: string; plate: string; colour: string; vehicle: string };

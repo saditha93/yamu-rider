@@ -18,3 +18,7 @@ const props = fs.readFileSync(wrapper,'utf8');
 assert(props.includes('/gradle-9.3.1-bin.zip'));
 fs.writeFileSync(wrapper,props.replace('networkTimeout=10000','networkTimeout=90000')+
   '\ndistributionSha256Sum=b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06\n');
+
+const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8');
+assert(/<application\b[^>]*android:allowBackup="false"/.test(manifest),'Disable Android backup before signing');
+assert(!/android:(usesCleartextTraffic|debuggable)="true"/.test(manifest),'Unexpected debug or cleartext setting');

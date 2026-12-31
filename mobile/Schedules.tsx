@@ -1,3 +1,5 @@
+import {packageLabel} from './Language';
+import {localized as screenText} from './Language';
 import { useState } from 'react';
 import { Alert, Text, TextInput, View } from 'react-native';
 import { Button, styles } from './Ui';
@@ -5,7 +7,7 @@ import { fare } from './client';
 
 export type Window = { leadMinutes: number; horizonDays: number; serverTime: string };
 export type Reservation = {
-  id: string; pickup: string; dropoff: string; pickupAt: string; fareMinor: number;
+  categoryName?:string; id: string; pickup: string; dropoff: string; pickupAt: string; fareMinor: number;
   status: string; reason: string | null;
 };
 
@@ -31,22 +33,22 @@ export function SchedulePicker({ window, disabled, submit, back }: {
   const value = valid ? Date.parse(date+'T'+time+':00+05:30') : NaN;
   const inside = value >= min && value <= max;
   return <>
-    <Text style={styles.heading}>Schedule pickup</Text>
+    <Text style={styles.heading}>{screenText('uiSchedulePickup')}</Text>
     <Text style={styles.body}>{new Date(day).toLocaleDateString('en-GB',{timeZone:'UTC',dateStyle:'full'})}</Text>
     <View style={{flexDirection:'row', gap:8}}>
       <Button secondary disabled={disabled || Date.parse(date+'T00:00+05:30')<=min}
-        label="Previous day" onPress={()=>setDay(day-86400000)} />
+        label={screenText('uiPreviousDay')} onPress={()=>setDay(day-86400000)} />
       <Button secondary disabled={disabled || Date.parse(date+'T00:00+05:30')+86400000>max}
-        label="Next day" onPress={()=>setDay(day+86400000)} />
+        label={screenText('uiNextDay')} onPress={()=>setDay(day+86400000)} />
     </View>
-    <Text style={styles.muted}>Sri Lanka time · 24-hour clock (HH:MM)</Text>
-    <TextInput accessibilityLabel="Pickup time" editable={!disabled} value={time} keyboardType="number-pad"
+    <Text style={styles.muted}>{screenText('uiSriLankaTime24HourClockHh')}</Text>
+    <TextInput accessibilityLabel={screenText('uiPickupTime')} editable={!disabled} value={time} keyboardType="number-pad"
       selectTextOnFocus onChangeText={s=>setDigits(s.replace(/\D/g,'').slice(0,4))} style={styles.input}/>
-    <Text style={styles.muted}>Book {window.leadMinutes} minutes to {window.horizonDays} day(s) ahead. We start searching 5 minutes before pickup. A driver isn’t guaranteed.</Text>
-    {!inside && <Text style={styles.error}>Choose a valid time within the booking window.</Text>}
-    <Button disabled={disabled || !inside} label={inside ? 'Reserve · '+pickupTime(new Date(value).toISOString()) : 'Reserve ride'}
+    <Text style={styles.muted}>{screenText('copyBookFrom')} {window.leadMinutes} {screenText('copyBookTo')} {window.horizonDays} {screenText('copyBookInfo')}</Text>
+    {!inside && <Text style={styles.error}>{screenText('uiChooseAValidTimeWithinTheBooking')}</Text>}
+    <Button disabled={disabled || !inside} label={inside ? 'Reserve · '+pickupTime(new Date(value).toISOString()) : screenText('uiReserveRide')}
       onPress={()=>submit(new Date(value).toISOString())} />
-    <Button secondary disabled={disabled} label="Back to fare" onPress={back} />
+    <Button secondary disabled={disabled} label={screenText('uiBackToFare')} onPress={back} />
   </>;
 }
 
@@ -56,12 +58,13 @@ export function Upcoming({ items, disabled, cancel }: {
   return <>{items.map(item=><View key={item.id} style={styles.card}>
     <Text style={styles.heading}>{item.status==='scheduled' ? 'Upcoming pickup' : 'Reservation update'}</Text>
     <Text style={styles.body}>{pickupTime(item.pickupAt)}</Text>
+    {item.categoryName&&<Text style={styles.muted}>{packageLabel(item.categoryName)}</Text>}
     <Text style={styles.body}>{item.pickup} → {item.dropoff} · {fare(item.fareMinor)}</Text>
     {item.status==='scheduled' ? <>
-      <Text style={styles.muted}>Reserved · No driver yet. Matching starts 5 minutes before pickup.</Text>
-      <Button secondary disabled={disabled} label="Cancel reservation" onPress={()=>Alert.alert(
-        'Cancel reservation?', pickupTime(item.pickupAt), [
-          { text:'Keep ride',style:'cancel' },{text:'Cancel reservation',style:'destructive',onPress:()=>cancel(item.id)}
+      <Text style={styles.muted}>{screenText('uiReservedNoDriverYetMatchingStarts5')}</Text>
+      <Button secondary disabled={disabled} label={screenText('uiCancelReservation')} onPress={()=>Alert.alert(
+        screenText('uiCancelReservation'), pickupTime(item.pickupAt), [
+          { text:screenText('uiKeepRide'),style:'cancel' },{text:screenText('uiCancelReservation'),style:'destructive',onPress:()=>cancel(item.id)}
         ])}/>
     </> : <Text style={styles.error}>{item.reason || 'Reservation cancelled'}</Text>}
   </View>)}</>;
