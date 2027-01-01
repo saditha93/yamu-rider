@@ -124,7 +124,7 @@ export function Shell({ role, children, onChoosePlace, onRebook, onOpenAccount }
     {languageError&&<Text accessibilityRole="alert" style={styles.error}>{t('saveError')}</Text>}
   </View>;
 
-  const { access, error, busy, signIn, signInWithPasskey, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
+  const { access, retryCheck, error, busy, signIn, signInWithPasskey, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden, usePassword } = useSession(role);
   const alertControl=useRideAlerts(role,access==='ready');
   const [authMode,setAuthMode]=useState<'code'|'email'|'passkey'|'register'>('code');
   const [tourStep,setTourStep]=useState<number>();
@@ -245,7 +245,7 @@ export function Shell({ role, children, onChoosePlace, onRebook, onOpenAccount }
           <Button label={screenText('uiRetrySignOut')} onPress={() => void signOut()} />
         </View> : access === 'retry' ? <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{screenText('uiReconnecting')}</Text>
-          <Text style={styles.body}>{screenText('uiWeLlCheckYourSessionAgainAutomatically')}</Text>
+          <Text style={styles.body}>{screenText(retryCheck==='device'?'sessionDeviceRetry':retryCheck==='account'?'sessionAccountRetry':'uiWeLlCheckYourSessionAgainAutomatically')}</Text>
           <Button label={screenText('uiRetryNow')} onPress={() => void restore()} />
           <Button secondary label={t('signOut')} onPress={() => void signOut()} />
         </View> : access === 'ready' ? <>

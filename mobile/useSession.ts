@@ -7,10 +7,11 @@ import { AppState } from 'react-native';
 import { enable, disable, readPreference, sensor, verifyDevice } from './biometrics';
 import { needsLock, nextScreen } from './biometricPolicy';
 import { accessEvents, auth, request } from './client';
-import { AccessDenied, recoveryAction, verifyAccess, type Access } from './sessionRecovery';
+import { AccessDenied, recoveryAction, verifyAccess, type Access, type SessionCheck } from './sessionRecovery';
 
 export function useSession(role: 'rider' | 'driver') {
   const [access, setAccess] = useState<Access>('checking');
+  const [retryCheck, setRetryCheck] = useState<SessionCheck>('auth');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [label, setLabel] = useState<string | null>(null);
@@ -61,12 +62,14 @@ export function useSession(role: 'rider' | 'driver') {
     if (!auth || checking.current || clearing.current || blocked.current) return;
     const ticket = ++generation.current;
     checking.current = true;
+    let check: SessionCheck = 'auth';
     try {
       const { data, error } = await auth.auth.getSession();
       if (generation.current !== ticket) return;
       if (error) throw error;
       if (!data.session) { setAccess('login'); return; }
       const id = data.session.user.id;
+      check = 'device';
       const [preference, method] = await Promise.all([readPreference(id), sensor()]);
       if (generation.current !== ticket) return;
       identity.current = id;
@@ -75,6 +78,7 @@ export function useSession(role: 'rider' | 'driver') {
       setEnabled(protectedAccount.current);
       const screen = nextScreen(preference, !!method, unlocked.current === id);
       if (screen === 'locked') { ready.current = false; setAccess('locked'); return; }
+      check = 'account';
       await verifyAccess(role, () => request('me'));
       if (generation.current === ticket) {
         ready.current = screen === 'ready';
@@ -83,7 +87,10 @@ export function useSession(role: 'rider' | 'driver') {
     } catch (failure) {
       if (generation.current !== ticket) return;
       if (recoveryAction(failure) === 'clear' && failure instanceof AccessDenied) await signOut(failure.message);
-      else if (!ready.current) setAccess('retry');
+      else if (!ready.current) {
+        setRetryCheck(check);
+        setAccess('retry');
+      }
     } finally { checking.current = false; }
   }, [role, signOut]);
 
@@ -283,5 +290,5 @@ export function useSession(role: 'rider' | 'driver') {
     resetFor.current = identity.current;
     void signOut('Sign in to reset biometric unlock on this device.');
   }
-  return {usePassword, access, error, busy, signIn, signInWithPasskey, verifyPhone, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden};
+  return {usePassword, access, retryCheck, error, busy, signIn, signInWithPasskey, verifyPhone, verifyEmailRegistration, verifyRecovery, signOut, restore, biometric, label, enabled, notice, hidden};
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { sessionStorage } from './sessionStorage.ts';
-import { AccessDenied, recoveryAction, verifyAccess } from './sessionRecovery.ts';
+import { AccessDenied, fetchWithSessionDeadline, recoveryAction, verifyAccess } from './sessionRecovery.ts';
 
 function mockVault() {
   const values = new Map();
@@ -53,6 +53,21 @@ test('wrong role clears access and transient failures permit retry', async () =>
 });
 
 const key = 'sb-test-auth-token';
+
+test('an Auth request times out and respects caller cancellation', async () => {
+  const abortingFetch = (_url, {signal}) => new Promise((_, reject) => {
+    const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, {once:true});
+  });
+  await assert.rejects(fetchWithSessionDeadline('https://test.invalid', undefined, abortingFetch, 5), {name:'AbortError'});
+  const caller = new AbortController();
+  const pending = fetchWithSessionDeadline('https://test.invalid', {signal:caller.signal}, abortingFetch);
+  caller.abort();
+  await assert.rejects(pending, {name:'AbortError'});
+  const response = await fetchWithSessionDeadline('https://test.invalid', undefined, async () => Response.json({ok:true}));
+  assert.deepEqual(await response.json(), {ok:true});
+});
 const fakeSession = () => ({access_token:'test-access',refresh_token:'test-refresh',token_type:'bearer',
   expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'test-id',role:'authenticated'}});
 function client(vault, fetch) {

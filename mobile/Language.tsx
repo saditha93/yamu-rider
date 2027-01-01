@@ -513,6 +513,8 @@ const messages={
  connection:["Could not reach the service. Try again.", "සේවාවට සම්බන්ධ වීමට නොහැකි විය. නැවත උත්සාහ කරන්න.", "சேவையுடன் இணைக்க முடியவில்லை. மீண்டும் முயலவும்."],
  failed:["Could not complete this action. Try again.", "ක්‍රියාව සම්පූර්ණ කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.", "இந்தச் செயலை முடிக்க முடியவில்லை. மீண்டும் முயலவும்."],
  authError:["Please sign in again.", "කරුණාකර නැවත පිවිසෙන්න.", "மீண்டும் உள்நுழையவும்."],
+ sessionDeviceRetry:["We couldn’t check your device unlock settings. Try again or sign in again.", "උපාංගයේ අගුළු හැරීමේ සැකසුම් පරීක්ෂා කළ නොහැකි විය. නැවත උත්සාහ කරන්න හෝ නැවත පිවිසෙන්න.", "சாதனத்தின் திறத்தல் அமைப்புகளைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும் அல்லது மீண்டும் உள்நுழையவும்."],
+ sessionAccountRetry:["We couldn’t verify your app access. We’ll try again automatically.", "යෙදුමට ඔබේ ප්‍රවේශය තහවුරු කළ නොහැකි විය. අපි ස්වයංක්‍රීයව නැවත උත්සාහ කරන්නෙමු.", "செயலிக்கான உங்கள் அணுகலைச் சரிபார்க்க முடியவில்லை. தானாக மீண்டும் முயல்வோம்."],
  stale:["Connection lost. Showing the last ride update.", "සම්බන්ධතාව නැතිවිය. අවසන් ගමන් යාවත්කාලීනය පෙන්වයි.", "இணைப்பு துண்டிக்கப்பட்டது. கடைசிப் பயணத் தகவல் காட்டப்படுகிறது."],
  minuteRate:["{free} min free · {rate} per additional minute", "මිනිත්තු {free}ක් නොමිලේ · අමතර මිනිත්තුවකට {rate}", "{free} நிமிடங்கள் இலவசம் · கூடுதல் நிமிடத்திற்கு {rate}"],
  waitingCap:["Charges capped at {limit} min. No-show fee {fee}.", "ගාස්තුව මිනිත්තු {limit}කට සීමා වේ. මගියා නොපැමිණීමේ ගාස්තුව {fee}.", "கட்டணம் {limit} நிமிடங்கள் வரை. பயணி வராததற்கான கட்டணம் {fee}."],

@@ -4,14 +4,14 @@ import { createClient, type Session } from '@supabase/supabase-js';
 
 import * as SecureStore from 'expo-secure-store';
 import { sessionStorage } from './sessionStorage';
-import { AccessDenied } from './sessionRecovery';
+import { AccessDenied, fetchWithSessionDeadline } from './sessionRecovery';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const auth = apiUrl && supabaseUrl && publishableKey
-  ? createClient(supabaseUrl, publishableKey, { auth: { storage: sessionStorage(SecureStore),
+  ? createClient(supabaseUrl, publishableKey, { global: { fetch: fetchWithSessionDeadline }, auth: { storage: sessionStorage(SecureStore),
       experimental: { passkey: process.env.EXPO_PUBLIC_PASSKEYS==='1' }, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
   : undefined;
 
